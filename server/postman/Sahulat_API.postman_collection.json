@@ -1,0 +1,521 @@
+{
+  "info": {
+    "name": "Sahulat Super-App Backend API (FemHack 2026 MWAD-F)",
+    "_postman_id": "a7c8c420-2026-4f9e-b1c2-sahulat00001",
+    "description": "Complete Postman collection for Sahulat (MERN + Socket.IO + Idempotent Wallet + Bilingual AI Assistant). Includes Auth, RBAC, Provider Onboarding & Verification, Booking Lifecycle with Immutable History, Wallet Idempotency, Notifications, AI Chat, Admin Analytics/CSV Export, and Public Tracking.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "adminInviteCode", "value": "SAHULAT-ADMIN-2026" },
+    { "key": "customerToken", "value": "" },
+    { "key": "providerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "providerId", "value": "" },
+    { "key": "bookingId", "value": "" },
+    { "key": "trackingNumber", "value": "SH-2026-0001" },
+    { "key": "notificationId", "value": "" },
+    { "key": "idempotencyKey", "value": "pay-demo-key-001" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Meta",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & RBAC",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Zainab Tariq\",\n  \"email\": \"zainab.new@sahulat.pk\",\n  \"password\": \"Password@123\",\n  \"role\": \"Customer\",\n  \"phone\": \"0301-9876543\",\n  \"area\": \"DHA\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Register Admin (Fails 403 without valid inviteCode)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Unauthorized Admin\",\n  \"email\": \"fake.admin@sahulat.pk\",\n  \"password\": \"Password@123\",\n  \"role\": \"Admin\",\n  \"inviteCode\": \"WRONG-CODE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Register Admin (Valid inviteCode)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Admin\",\n  \"email\": \"new.admin@sahulat.pk\",\n  \"password\": \"Admin@123\",\n  \"role\": \"Admin\",\n  \"inviteCode\": \"{{adminInviteCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Login Customer (Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('customerToken', res.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@sahulat.pk\",\n  \"password\": \"Customer@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Provider (Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('providerToken', res.token);",
+                  "if (res.providerProfile && res.providerProfile._id) pm.collectionVariables.set('providerId', res.providerProfile._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"provider@sahulat.pk\",\n  \"password\": \"Provider@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Admin (Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('adminToken', res.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sahulat.pk\",\n  \"password\": \"Admin@123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Get Current User & Wallet Summary (/api/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Services & Providers",
+      "item": [
+        {
+          "name": "List Service Catalogue",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/services"
+          }
+        },
+        {
+          "name": "List Providers (Filtered)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/providers?category=Home Services&area=DHA&verified=true"
+          }
+        },
+        {
+          "name": "Get Provider Details & Slots",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/providers/{{providerId}}"
+          }
+        },
+        {
+          "name": "Provider Apply with Documents (Multer + Cloudinary/Local)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{providerToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "category", "value": "Home Services", "type": "text" },
+                { "key": "serviceId", "value": "S001", "type": "text" },
+                { "key": "areasServed", "value": "DHA;Clifton;PECHS", "type": "text" },
+                { "key": "yearsExperience", "value": "7", "type": "text" },
+                { "key": "hourlyRate", "value": "2500", "type": "text" },
+                { "key": "baseRate", "value": "3500", "type": "text" },
+                { "key": "bio", "value": "Certified HVAC & AC technician in Karachi.", "type": "text" },
+                { "key": "cnic", "type": "file", "src": "" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/providers/apply"
+          }
+        },
+        {
+          "name": "Provider Add Availability Slots",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{providerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slots\": [\n    { \"date\": \"2026-12-11\", \"slot\": \"10:00\" },\n    { \"date\": \"2026-12-11\", \"slot\": \"15:00\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/providers/{{providerId}}/availability"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Booking Lifecycle & Reviews",
+      "item": [
+        {
+          "name": "Create Booking (Customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.booking && res.booking._id) pm.collectionVariables.set('bookingId', res.booking._id);",
+                  "if (res.booking && res.booking.trackingNumber) pm.collectionVariables.set('trackingNumber', res.booking.trackingNumber);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"providerId\": \"{{providerId}}\",\n  \"serviceId\": \"S001\",\n  \"area\": \"DHA\",\n  \"address\": \"Phase 6, DHA Karachi\",\n  \"scheduledDate\": \"2026-12-08\",\n  \"scheduledSlot\": \"11:00\",\n  \"notes\": \"Split AC gas refill needed\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "List My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Get Booking Details & Immutable History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}"
+          }
+        },
+        {
+          "name": "Provider Advance: Accepted",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{providerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Accepted\",\n  \"note\": \"Accepted job, preparing toolkit\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+          }
+        },
+        {
+          "name": "Provider Advance: On the way",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{providerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"On the way\",\n  \"note\": \"Left for DHA Phase 6\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+          }
+        },
+        {
+          "name": "Provider Advance: In Progress",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{providerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\",\n  \"note\": \"Started AC compressor inspection\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+          }
+        },
+        {
+          "name": "Provider Advance: Completed",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{providerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\",\n  \"note\": \"AC cooling restored and tested\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/status"
+          }
+        },
+        {
+          "name": "Customer Submit Review (After Completed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Bohat acha kaam kiya, time par aye!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/review"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Sahulat Wallet & Idempotent Payments",
+      "item": [
+        {
+          "name": "Get Wallet & Ledger",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/wallet"
+          }
+        },
+        {
+          "name": "Top-up Wallet (Simulated)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 5000,\n  \"method\": \"Raast\"\n}"
+            },
+            "url": "{{baseUrl}}/api/wallet/topup"
+          }
+        },
+        {
+          "name": "Pay Booking with Idempotency-Key (Replay safe)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"Sahulat Wallet\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/pay"
+          }
+        },
+        {
+          "name": "Get Booking Digital Receipt & QR Code",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}/receipt"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Notifications",
+      "item": [
+        {
+          "name": "Get Notifications & Unread Count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.notifications && res.notifications[0]) pm.collectionVariables.set('notificationId', res.notifications[0]._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}/read"
+          }
+        },
+        {
+          "name": "Mark All Notifications Read",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/api/notifications/read-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Sahulat AI Assistant (EN & UR)",
+      "item": [
+        {
+          "name": "AI Chat (English - Policy + Live DB)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Check booking SH-2026-0001 and tell me the refund policy for no-shows\",\n  \"language\": \"en\",\n  \"conversationHistory\": []\n}"
+            },
+            "url": "{{baseUrl}}/api/ai/chat"
+          }
+        },
+        {
+          "name": "AI Chat (Urdu / Roman Urdu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"DHA mein AC Repair ke liye verified provider aur cancel karne ki policy bataen\",\n  \"language\": \"ur\",\n  \"conversationHistory\": []\n}"
+            },
+            "url": "{{baseUrl}}/api/ai/chat"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Admin Dashboard, Verification & CSV Export",
+      "item": [
+        {
+          "name": "Admin Verify Provider",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"verified\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/providers/{{providerId}}/verify"
+          }
+        },
+        {
+          "name": "Admin Analytics Aggregations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/analytics"
+          }
+        },
+        {
+          "name": "Admin Filtered Bookings Search",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/bookings?category=Home Services&area=DHA"
+          }
+        },
+        {
+          "name": "Admin Export CSV Report",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/export/csv?area=DHA"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Public QR Tracking",
+      "item": [
+        {
+          "name": "Public Non-PII Track Booking",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public/track/{{trackingNumber}}"
+          }
+        }
+      ]
+    }
+  ]
+}
