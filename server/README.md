@@ -1,6 +1,6 @@
 # Sahulat Super-App Backend (`server/`)
 
-> Saylani IT FemHack 2026 (`MWAD-F`) — Production-grade MERN + Socket.IO backend for **Sahulat**, a Pakistani everyday services super-app (Home Services, Health, Bills & Top-ups, Education) with strict server-side RBAC, immutable booking history, idempotent Sahulat Wallet payments, real-time notifications, bilingual Urdu/English AI assistant, and admin analytics.
+> Saylani IT FemHack 2026 (`MWAD-F`) — Production-grade REST backend for **Sahulat**, a Pakistani everyday services super-app (Home Services, Health, Bills & Top-ups, Education) with strict server-side RBAC, immutable booking history, idempotent Sahulat Wallet payments, persistent notifications, bilingual Urdu/English AI assistant, and admin analytics.
 
 ---
 
@@ -9,13 +9,10 @@
 ```mermaid
 flowchart TB
     Client["React + Vite Client / Postman / QR Scanner"]
-    SocketClient["Socket.IO Client (JWT Handshake)"]
-
-    subgraph Server["Sahulat Node.js + Express Server"]
+    subgraph Server["Sahulat Node.js + Express REST API"]
         MW["Security & Auth Middlewares\n(Helmet, CORS, RateLimit, requireAuth, requireRole, Ownership)"]
         Ctrl["Controllers & Routes\n(Auth, Providers, Bookings, Wallet, Notifications, AI, Admin, Public)"]
         Svc["Domain Services\n(Booking State Machine, Idempotent Wallet, Tracking Counter, AI Assistant, Notifications)"]
-        SocketSrv["Socket.IO Server\nRooms: user:<id>, role:providers, role:admins, booking:<id>"]
         Upload["Multer + Cloudinary / Local Disk Fallback"]
     end
 
@@ -24,10 +21,8 @@ flowchart TB
     Cloud["Cloudinary CDN\n(Optional, falls back to /uploads)"]
 
     Client -->|REST JSON + Idempotency-Key| MW
-    SocketClient -->|auth.token JWT| SocketSrv
     MW --> Ctrl --> Svc
     Svc --> DB
-    Svc -->|Emit Events| SocketSrv
     Ctrl --> Upload --> Cloud
     Svc --> ExtAI
 ```
@@ -46,12 +41,11 @@ server/
 ├── routes/          # Express 5 routers mounted under /api/*
 ├── seed/            # Idempotent Sahulat Data Pack seeder (seed.js) + seed/data/*
 ├── services/        # Business logic (booking state machine, atomic wallet + idempotency, tracking counters, notifications, AI, Cloudinary)
-├── sockets/         # Socket.IO JWT handshake auth & room broadcasting
-├── tests/           # End-to-end automated integration test suite (node:test + supertest + socket.io-client)
+├── tests/           # End-to-end REST integration suite (node:test + supertest)
 ├── uploads/         # Local storage fallback when Cloudinary credentials are not configured
 ├── utils/           # CSV export builder (formula-safe) & validators
 ├── app.js           # Express application setup
-├── server.js        # HTTP + Socket.IO server entry point
+├── server.js        # HTTP API entry point for local development and Vercel
 └── .env.example     # Environment variable template
 ```
 
@@ -71,7 +65,7 @@ server/
    ```
    Key variables in `.env`:
    - `MONGO_URI`: MongoDB connection string
-   - `JWT_SECRET`: Strong signing key for REST & Socket.IO JWTs
+   - `JWT_SECRET`: Strong signing key for REST JWTs
    - `ADMIN_INVITE_CODE`: Required server-side secret for `role: "Admin"` registration
    - `CLOUDINARY_*` (optional): Falls back cleanly to local `server/uploads/` if omitted
    - `OPENAI_API_KEY` / `GEMINI_API_KEY` (optional): Falls back cleanly to deterministic bilingual DB + policy engine if omitted
@@ -111,7 +105,7 @@ server/
 - **Double-Booking Prevention**: `POST /api/bookings` atomically locks `ProviderAvailability` slots and enforces a MongoDB unique partial index on `{ provider, scheduledDate, scheduledSlot }` for active bookings (`409 Conflict` on collision).
 - **Immutable `statusHistory`**: Mongoose `post('init')`, `pre('save')`, and query middleware (`updateOne`, `findOneAndUpdate`, `updateMany`) block any modification, replacement, or deletion of existing `statusHistory` entries.
 - **Idempotent Atomic Wallet Payments**: `POST /api/bookings/:id/pay` requires `Idempotency-Key`, stores `(userId, idempotencyKey)` with a SHA-256 request hash, replays identical requests (`200 OK`, `X-Idempotent-Replay: true`) without double-charging, rejects payload mismatches with `409 Conflict`, and deducts wallet balance atomically (`balance >= amount`).
-- **Real-Time Socket.IO + Persistent Notifications**: JWT-verified sockets join `user:<userId>`, `role:providers`, and `role:admins`; events `booking:new_job`, `booking:status_updated`, `wallet:payment_received`, and `provider:verification_updated` are persisted in MongoDB and pushed live.
+- **Polling + Persistent Notifications**: Booking, provider verification, and payment changes persist notification documents in MongoDB; clients poll no-store REST endpoints for fresh state.
 
 ---
 
@@ -130,7 +124,7 @@ server/
 | Bookings | `POST /api/bookings` | `Customer` | Create booking (`SH-2026-XXXX`) with slot validation |
 | Bookings | `GET /api/bookings` | Authenticated | List role-scoped bookings |
 | Bookings | `GET /api/bookings/:id` | Participant / `Admin` | Booking details + immutable `statusHistory` |
-| Bookings | `PATCH /api/bookings/:id/status` | Participant / `Admin` | State-machine status transition + Socket event |
+| Bookings | `PATCH /api/bookings/:id/status` | Participant / `Admin` | State-machine status transition + persistent notifications |
 | Bookings | `POST /api/bookings/:id/pay` | Customer / `Admin` | Idempotent Sahulat Wallet payment + QR receipt |
 | Bookings | `GET /api/bookings/:id/receipt` | Participant / `Admin` | Fetch itemized digital receipt + QR code |
 | Bookings | `POST /api/bookings/:id/review` | Booking `Customer` | Rate (1-5) after `Completed`, updates provider avg |
@@ -140,7 +134,7 @@ server/
 | Notifications | `PATCH /api/notifications/:id/read` | Owner | Mark notification read |
 | Notifications | `PATCH /api/notifications/read-all` | Authenticated | Mark all notifications read |
 | AI Assistant | `POST /api/ai/chat` | Optional Auth | Bilingual EN/UR assistant (policies + live DB) |
-| Admin | `PATCH /api/admin/providers/:id/verify` | `Admin` | Approve or reject provider + real-time notify |
+| Admin | `PATCH /api/admin/providers/:id/verify` | `Admin` | Approve or reject provider + persistent notification |
 | Admin | `GET /api/admin/analytics` | `Admin` | Aggregations (status, category, area, revenue, providers) |
 | Admin | `GET /api/admin/export/csv` | `Admin` | Download filtered CSV report |
 | Public | `GET /api/public/track/:trackingNumber` | Public | Non-PII QR tracking timeline |

@@ -2,7 +2,7 @@
   "info": {
     "name": "Sahulat Super-App Backend API (FemHack 2026 MWAD-F)",
     "_postman_id": "a7c8c420-2026-4f9e-b1c2-sahulat00001",
-    "description": "Complete Postman collection for Sahulat (MERN + Socket.IO + Idempotent Wallet + Bilingual AI Assistant). Includes Auth, RBAC, Provider Onboarding & Verification, Booking Lifecycle with Immutable History, Wallet Idempotency, Notifications, AI Chat, Admin Analytics/CSV Export, and Public Tracking.",
+    "description": "Complete Postman collection for Sahulat REST API (MERN + Idempotent Wallet + Bilingual AI Assistant). Includes Auth, RBAC, Provider Onboarding & Verification, Booking Lifecycle with Immutable History, Wallet Idempotency, Notifications, AI Chat, Admin Analytics/CSV Export, and Public Tracking.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

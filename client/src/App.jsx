@@ -14,7 +14,8 @@ import { QRCodeSVG } from 'qrcode.react'
 import api from './api/axios.js'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { LanguageProvider, useLanguage } from './context/LanguageContext.jsx'
-import { SocketProvider, useSocket } from './context/SocketContext.jsx'
+import { NotificationProvider, useNotifications } from './context/NotificationContext.jsx'
+import usePolling from './hooks/usePolling.js'
 import { BOOKING_STEPS, KARACHI_AREAS, SERVICE_CATEGORIES, STATUS_META, formatDateTime, formatPKR, getErrorMessage } from './utils/formatters.js'
 import { confirmAction, promptInput, toastError, toastSuccess } from './utils/sweetAlert.js'
 
@@ -83,7 +84,7 @@ function EmptyState({ icon: Icon = CircleHelp, title, text, action }) {
 }
 
 function AppProviders({ children }) {
-  return <AuthProvider><LanguageProvider><SocketProvider>{children}</SocketProvider></LanguageProvider></AuthProvider>
+  return <AuthProvider><LanguageProvider><NotificationProvider>{children}</NotificationProvider></LanguageProvider></AuthProvider>
 }
 
 export default function App() {
@@ -127,7 +128,7 @@ function AppFrame() {
 function TopNav({ portal }) {
   const { t, lang, toggleLanguage } = useLanguage()
   const { user, wallet, isAuthenticated, logout, getDashboardPath } = useAuth()
-  const { unreadCount } = useSocket()
+  const { unreadCount } = useNotifications()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
   const navigate = useNavigate()
@@ -161,9 +162,9 @@ function TopNav({ portal }) {
 }
 
 function NotificationPopover({ onClose }) {
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useSocket()
+  const { notifications, unreadCount, refresh, markAsRead, markAllAsRead } = useNotifications()
   const { t, lang } = useLanguage()
-  return <div className="notification-popover"><div className="popover-heading"><div><b>{t('notifications')}</b><small>{unreadCount} {t('unread')}</small></div><button className="text-button" onClick={() => markAllAsRead()}>{t('markAllRead')}</button><button className="bare-icon" onClick={onClose} aria-label={tr(lang, 'Close menu', 'مینو بند کریں')}><X size={17} /></button></div><div className="notification-list">{notifications.length ? notifications.slice(0, 8).map((notification) => <button key={notification._id} className={cx('notification-item', !notification.isRead && 'notification-unread')} onClick={() => { markAsRead(notification._id); onClose() }}><span className="notification-dot"><Bell size={14} /></span><span><b>{notification.title}</b><small>{notification.message}</small><time>{formatDateTime(notification.createdAt)}</time></span></button>) : <div className="notification-empty">{t('noNotifications')}</div>}</div></div>
+  return <div className="notification-popover"><div className="popover-heading"><div><b>{t('notifications')}</b><small>{unreadCount} {t('unread')}</small></div><button className="text-button" onClick={refresh}>Refresh</button><button className="text-button" onClick={() => markAllAsRead()}>{t('markAllRead')}</button><button className="bare-icon" onClick={onClose} aria-label={tr(lang, 'Close menu', 'مینو بند کریں')}><X size={17} /></button></div><div className="notification-list">{notifications.length ? notifications.slice(0, 8).map((notification) => <button key={notification._id} className={cx('notification-item', !notification.isRead && 'notification-unread')} onClick={() => { markAsRead(notification._id); onClose() }}><span className="notification-dot"><Bell size={14} /></span><span><b>{notification.title}</b><small>{notification.message}</small><time>{formatDateTime(notification.createdAt)}</time></span></button>) : <div className="notification-empty">{t('noNotifications')}</div>}</div><div className="sync-status-pill">Live Sync (Auto-updating)</div></div>
 }
 
 const roleNavigation = {
@@ -188,7 +189,6 @@ const roleNavigation = {
 function PortalLayout({ role }) {
   const { t, lang } = useLanguage()
   const { user, wallet, providerProfile } = useAuth()
-  const { connected } = useSocket()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const status = providerProfile?.verificationStatus || 'unverified'
@@ -198,7 +198,7 @@ function PortalLayout({ role }) {
     <aside className={cx('sidebar', sidebarOpen && 'sidebar-open')}><div className="sidebar-top"><span className="sidebar-kicker">{tr(lang, role, role === 'Customer' ? 'صارف' : role === 'Provider' ? 'پرووائیڈر' : 'ایڈمن')} {t('workspace')}</span><div className="sidebar-user"><span className="avatar avatar-large">{(user?.name || 'S').slice(0, 1).toUpperCase()}</span><span><b>{user?.name}</b><small>{user?.email}</small></span></div></div>
       {role === 'Provider' && <div className={cx('verification-banner', status)}><span className="verification-icon">{status === 'verified' ? <BadgeCheck size={17} /> : <Clock3 size={17} />}</span><span><b>{status === 'verified' ? tr(lang, 'Verified provider', 'تصدیق شدہ پرووائیڈر') : status === 'rejected' ? t('applicationRejected') : status === 'pending' ? t('pendingReview') : t('completeProfile')}</b><small>{providerProfile?.rejectionReason || (status === 'verified' ? t('profileTrusted') : t('submitDocuments'))}</small></span></div>}
       <div className="side-label">WORKSPACE</div><nav className="sidebar-nav">{roleNavigation[role].map(({ to, key, icon: Icon }) => <Link key={to} to={to} onClick={() => setSidebarOpen(false)} className={cx('sidebar-link', location.pathname === to && 'sidebar-link-active')}><Icon size={17} /><span>{t(key)}</span><ChevronRight size={14} className="side-chevron" /></Link>)}</nav>
-      <div className="sidebar-bottom"><div className="connection-indicator"><i className={connected ? 'connected' : ''} /><span>{connected ? t('liveUpdatesOn') : t('liveUpdatesOffline')}</span></div><div className="sidebar-help"><CircleHelp size={17} /><span>{t('needHelp')}</span><MessageCircle size={15} /></div><Link className="sidebar-home" to="/"><ArrowDownLeft size={15} />{t('backToSahulat')}</Link></div>
+      <div className="sidebar-bottom"><div className="connection-indicator"><i className="connected" /><span>Live Sync (Auto-updating)</span></div><div className="sidebar-help"><CircleHelp size={17} /><span>{t('needHelp')}</span><MessageCircle size={15} /></div><Link className="sidebar-home" to="/"><ArrowDownLeft size={15} />{t('backToSahulat')}</Link></div>
     </aside>
     <main className="portal-main"><div className="portal-topline"><span>{tr(lang, `Good ${new Date().getHours() < 12 ? 'morning' : 'day'}`, `خوش آمدید`)}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</span><span className="portal-date"><CalendarDays size={14} />{new Date().toLocaleDateString(lang === 'ur' ? 'ur-PK' : 'en-PK', { weekday: 'long', month: 'short', day: 'numeric' })}</span></div><Outlet /></main>
   </div>
@@ -260,7 +260,7 @@ function HomePage() {
     </section>
     <section className="section-block categories-section"><div className="section-heading"><div><div className="eyebrow">{tr(lang, 'YOUR DAY, MADE EASIER', 'آپ کا دن، مزید آسان')}</div><h2>{tr(lang, 'One app. All the everyday things.', 'روزمرہ کی ہر ضرورت، ایک ہی ایپ میں۔')}</h2><p>{tr(lang, 'Reliable services, thoughtfully brought together.', 'قابلِ اعتماد سروسز، سب ایک جگہ۔')}</p></div><Link className="inline-link" to="/services">{tr(lang, 'Explore all services', 'تمام سروسز دیکھیں')} <ArrowRight size={15} /></Link></div><div className="category-grid">{SERVICE_CATEGORIES.map((category, index) => { const Icon = categoryIcon(category); const service = services.find((s) => s.category === category); const names = { 'Home Services': 'Home Services', Health: 'Health & wellness', 'Bills & Top-ups': 'Bills & utilities', Education: 'Learning & tutoring' }; const urNames = { 'Home Services': 'گھریلو سروسز', Health: 'صحت اور تندرستی', 'Bills & Top-ups': 'بلز اور یوٹیلٹیز', Education: 'تعلیم اور ٹیوشن' }; const sub = { 'Home Services': 'Repairs, cleaning & more', Health: 'Care that comes to you', 'Bills & Top-ups': 'Easy, secure payments', Education: 'Grow from home' }; const urSub = { 'Home Services': 'مرمت، صفائی اور مزید', Health: 'آپ کے گھر پر نگہداشت', 'Bills & Top-ups': 'آسان اور محفوظ ادائیگی', Education: 'گھر بیٹھے سیکھیں' }; return <Link key={category} to={`/services?category=${encodeURIComponent(category)}`} className={cx('category-card', `category-card-${index + 1}`)}><span className="category-icon"><Icon size={21} /></span><span className="category-content"><b>{lang === 'ur' ? urNames[category] : names[category]}</b><small>{lang === 'ur' ? urSub[category] : sub[category]}</small><span className="category-start">{tr(lang, 'From', 'سے')} {formatPKR(service?.minPricePkr || 700)}</span></span><ArrowUpRight className="category-arrow" size={16} /></Link> })}</div></section>
     <section className="section-block how-section" id="how-it-works"><div className="section-heading centered"><div className="eyebrow">{tr(lang, 'SIMPLE BY DESIGN', 'آسان طریقۂ کار')}</div><h2>{tr(lang, 'Help is just a few taps away.', 'چند قدم میں مدد حاصل کریں۔')}</h2><p>{tr(lang, 'From finding a pro to a safe, simple payment.', 'ماہر تلاش کرنے سے محفوظ ادائیگی تک۔')}</p></div><div className="how-grid">{[{ n: '01', icon: Search, title: tr(lang, 'Find your service', 'اپنی سروس تلاش کریں'), body: tr(lang, 'Browse trusted services and providers in your Karachi neighbourhood.', 'کراچی میں قابلِ اعتماد سروسز اور پرووائیڈرز دیکھیں۔') }, { n: '02', icon: CalendarDays, title: tr(lang, 'Book with confidence', 'اعتماد سے بک کریں'), body: tr(lang, 'Choose a convenient time and see your booking details upfront.', 'اپنے لیے مناسب وقت منتخب کریں اور تفصیل پہلے دیکھیں۔') }, { n: '03', icon: Activity, title: tr(lang, 'Track it live', 'لائیو ٹریک کریں'), body: tr(lang, 'Follow every update—from request accepted to job completed.', 'درخواست سے کام مکمل ہونے تک ہر اپ ڈیٹ دیکھیں۔') }, { n: '04', icon: Wallet, title: tr(lang, 'Pay securely', 'محفوظ ادائیگی'), body: tr(lang, 'Settle up through Sahulat Wallet, with built-in double-charge protection.', 'ڈبل چارج سے تحفظ کے ساتھ سہولت والٹ سے ادائیگی کریں۔') }].map(({ n, icon: Icon, title, body }) => <article className="how-card" key={n}><span className="how-number">{n}</span><div className="how-icon"><Icon size={20} /></div><h3>{title}</h3><p>{body}</p></article>)}</div></section>
-    <section className="trust-section"><div className="trust-section-inner"><div className="trust-copy"><div className="eyebrow">{tr(lang, 'BUILT AROUND YOUR TRUST', 'آپ کے اعتماد کے لیے بنایا گیا')}</div><h2>{tr(lang, 'Good service starts with peace of mind.', 'اچھی سروس کا آغاز اطمینان سے ہوتا ہے۔')}</h2><p>{tr(lang, 'From verified professionals to secure payments, every part of Sahulat is designed to make everyday services feel easy and dependable.', 'تصدیق شدہ پروفیشنلز سے محفوظ ادائیگی تک، سہولت روزمرہ سروسز کو آسان اور قابلِ اعتماد بناتا ہے۔')}</p><Link className="inline-link" to="/services">{tr(lang, 'Meet your local providers', 'اپنے علاقے کے پرووائیڈرز دیکھیں')} <ArrowRight size={15} /></Link></div><div className="trust-points">{[{ icon: BadgeCheck, title: tr(lang, 'Verified providers', 'تصدیق شدہ پرووائیڈرز'), text: tr(lang, 'Identity and documents reviewed before the verified badge.', 'بیج سے پہلے شناخت اور دستاویزات کی جانچ۔') }, { icon: ShieldCheck, title: tr(lang, 'No duplicate payments', 'ڈبل ادائیگی سے تحفظ'), text: tr(lang, 'Idempotent wallet payments protect every checkout.', 'والٹ کی ادائیگی میں ڈبل چارج سے تحفظ۔') }, { icon: Activity, title: tr(lang, 'Live status updates', 'لائیو اسٹیٹس اپ ڈیٹس'), text: tr(lang, 'Booking progress shared instantly through Socket.IO.', 'بکنگ کی پیش رفت فوراً آپ تک پہنچتی ہے۔') }, { icon: MessageCircle, title: tr(lang, 'Help in your language', 'اپنی زبان میں مدد'), text: tr(lang, 'Get answers in English or Urdu, anytime with Sahulat AI.', 'سہولت AI سے انگریزی یا اردو میں مدد حاصل کریں۔') }].map(({ icon: Icon, title, text }) => <div className="trust-point" key={title}><span><Icon size={19} /></span><div><b>{title}</b><small>{text}</small></div><CheckCircle2 size={17} className="trust-check" /></div>)}</div></div></section>
+    <section className="trust-section"><div className="trust-section-inner"><div className="trust-copy"><div className="eyebrow">{tr(lang, 'BUILT AROUND YOUR TRUST', 'آپ کے اعتماد کے لیے بنایا گیا')}</div><h2>{tr(lang, 'Good service starts with peace of mind.', 'اچھی سروس کا آغاز اطمینان سے ہوتا ہے۔')}</h2><p>{tr(lang, 'From verified professionals to secure payments, every part of Sahulat is designed to make everyday services feel easy and dependable.', 'تصدیق شدہ پروفیشنلز سے محفوظ ادائیگی تک، سہولت روزمرہ سروسز کو آسان اور قابلِ اعتماد بناتا ہے۔')}</p><Link className="inline-link" to="/services">{tr(lang, 'Meet your local providers', 'اپنے علاقے کے پرووائیڈرز دیکھیں')} <ArrowRight size={15} /></Link></div><div className="trust-points">{[{ icon: BadgeCheck, title: tr(lang, 'Verified providers', 'تصدیق شدہ پرووائیڈرز'), text: tr(lang, 'Identity and documents reviewed before the verified badge.', 'بیج سے پہلے شناخت اور دستاویزات کی جانچ۔') }, { icon: ShieldCheck, title: tr(lang, 'No duplicate payments', 'ڈبل ادائیگی سے تحفظ'), text: tr(lang, 'Idempotent wallet payments protect every checkout.', 'والٹ کی ادائیگی میں ڈبل چارج سے تحفظ۔') }, { icon: Activity, title: tr(lang, 'Live status updates', 'لائیو اسٹیٹس اپ ڈیٹس'), text: tr(lang, 'Booking progress updates automatically as you use Sahulat.', 'سہولت استعمال کرتے ہوئے بکنگ کی پیش رفت خودکار اپ ڈیٹ ہوتی ہے۔') }, { icon: MessageCircle, title: tr(lang, 'Help in your language', 'اپنی زبان میں مدد'), text: tr(lang, 'Get answers in English or Urdu, anytime with Sahulat AI.', 'سہولت AI سے انگریزی یا اردو میں مدد حاصل کریں۔') }].map(({ icon: Icon, title, text }) => <div className="trust-point" key={title}><span><Icon size={19} /></span><div><b>{title}</b><small>{text}</small></div><CheckCircle2 size={17} className="trust-check" /></div>)}</div></div></section>
     <section className="section-block faq-section" id="policies"><div className="section-heading"><div><div className="eyebrow">{tr(lang, 'HERE TO HELP', 'آپ کی مدد کے لیے')}</div><h2>{tr(lang, 'Good to know.', 'ضروری معلومات')}</h2><p>{tr(lang, 'Clear answers to common questions about using Sahulat.', 'سہولت کے استعمال سے متعلق عام سوالات کے جواب۔')}</p></div><CircleHelp size={29} className="faq-heading-icon" /></div><div className="faq-list">{localizedFaq.map(([question, answer], i) => <div className={cx('faq-item', faqOpen === i && 'faq-item-open')} key={question}><button onClick={() => setFaqOpen(faqOpen === i ? -1 : i)}><span>{question}</span><ChevronDown size={18} /></button>{faqOpen === i && <p>{answer}</p>}</div>)}</div><p className="policy-source">{tr(lang, 'Policy summary from Sahulat Help Centre', 'سہولت ہیلپ سینٹر کی پالیسی کا خلاصہ')} · <Link to="/services">{tr(lang, 'Explore services', 'سروسز دیکھیں')}</Link></p></section>
     <section className="bottom-cta"><div><span className="bottom-cta-icon"><Sparkles size={20} /></span><div><b>{tr(lang, 'Make room for what matters.', 'اپنے اہم کاموں کے لیے وقت نکالیں۔')}</b><small>{tr(lang, 'Get the little things done—with Sahulat.', 'روزمرہ کے کام سہولت کے ساتھ مکمل کریں۔')}</small></div></div><Link className="button button-primary" to="/services">{tr(lang, 'Find a service', 'سروس تلاش کریں')}<ArrowRight size={16} /></Link></section>
   </main>
@@ -376,23 +376,26 @@ function TrackPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const getTracking = useCallback(async (number, silent = false) => {
+  const getTracking = useCallback(async (number, { silent = false, reportErrors = !silent, signal } = {}) => {
     if (!number?.trim()) return
     if (!silent) { setLoading(true); setError(''); setTracking(null) }
-    try { const { data } = await api.get(`/api/public/track/${encodeURIComponent(number.trim().toUpperCase())}`); setTracking(data.tracking) }
-    catch (e) { if (!silent) setError(getErrorMessage(e, 'No booking found for that tracking number.')) }
+    try { const { data } = await api.get(`/api/public/track/${encodeURIComponent(number.trim().toUpperCase())}`, { signal }); setTracking(data.tracking) }
+    catch (e) { if (reportErrors) setError(getErrorMessage(e, 'No booking found for that tracking number.')) }
     finally { if (!silent) setLoading(false) }
   }, [])
-  useEffect(() => { if (param) { setTrackingNumber(param); getTracking(param) } }, [param, getTracking])
   useEffect(() => {
-    if (!param) return undefined
-    const timer = window.setInterval(() => getTracking(param, true), 20000)
-    return () => window.clearInterval(timer)
-  }, [param, getTracking])
-  const submit = (e) => { e.preventDefault(); if (trackingNumber.trim()) { navigate(`/track/${encodeURIComponent(trackingNumber.trim().toUpperCase())}`); getTracking(trackingNumber) } }
+    setTrackingNumber(param || '')
+    setTracking(null)
+    setLoading(Boolean(param))
+    setError('')
+  }, [param])
+  const terminal = ['Completed', 'Cancelled'].includes(tracking?.status)
+  const refreshTracking = useCallback(({ signal, isInitial, isManual } = {}) => getTracking(param, { silent: !isInitial, reportErrors: isInitial || isManual, signal }), [param, getTracking])
+  const refresh = usePolling(refreshTracking, 5000, Boolean(param && (loading || (tracking && !terminal))))
+  const submit = (e) => { e.preventDefault(); if (trackingNumber.trim()) navigate(`/track/${encodeURIComponent(trackingNumber.trim().toUpperCase())}`) }
   const history = tracking?.timeline || []
   const activeIdx = BOOKING_STEPS.indexOf(tracking?.status)
-  return <main className="page-container track-page"><PageIntro eyebrow={tr(lang, 'PUBLIC BOOKING TRACKER', 'عوامی بکنگ ٹریکر')} title={tr(lang, 'Your service, in sight.', 'اپنی سروس کی پیش رفت دیکھیں۔')} description={tr(lang, 'Enter your tracking number to see live progress. No sign-in needed.', 'لائیو پیش رفت دیکھنے کے لیے ٹریکنگ نمبر درج کریں۔ لاگ اِن کی ضرورت نہیں۔')} /><form className="track-search-card surface-card" onSubmit={submit}><div className="track-search-icon"><Activity size={20} /></div><label><span>{tr(lang, 'Tracking number', 'ٹریکنگ نمبر')}</span><input value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} placeholder="e.g. SH-2026-0001" /></label><Button disabled={!trackingNumber.trim() || loading}>{loading ? <LoaderCircle className="spin" size={17} /> : <Search size={17} />}{tr(lang, 'Track booking', 'بکنگ ٹریک کریں')}</Button></form>
+  return <main className="page-container track-page"><PageIntro eyebrow={tr(lang, 'PUBLIC BOOKING TRACKER', 'عوامی بکنگ ٹریکر')} title={tr(lang, 'Your service, in sight.', 'اپنی سروس کی پیش رفت دیکھیں۔')} description={tr(lang, 'Enter your tracking number to see live progress. No sign-in needed.', 'لائیو پیش رفت دیکھنے کے لیے ٹریکنگ نمبر درج کریں۔ لاگ اِن کی ضرورت نہیں۔')} action={tracking && <div className="button-pair"><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span><Button variant="outline" onClick={refresh}>Refresh</Button></div>} /><form className="track-search-card surface-card" onSubmit={submit}><div className="track-search-icon"><Activity size={20} /></div><label><span>{tr(lang, 'Tracking number', 'ٹریکنگ نمبر')}</span><input value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} placeholder="e.g. SH-2026-0001" /></label><Button disabled={!trackingNumber.trim() || loading}>{loading ? <LoaderCircle className="spin" size={17} /> : <Search size={17} />}{tr(lang, 'Track booking', 'بکنگ ٹریک کریں')}</Button></form>
     {loading && <Card><Loading label={tr(lang, 'Looking up your booking…', 'بکنگ تلاش کی جا رہی ہے…')} /></Card>}
     {error && <div className="inline-alert error-alert"><CircleHelp size={18} /><span>{error}</span></div>}
     {tracking && <div className="track-result"><Card className="tracking-overview"><div className="track-overview-top"><div><span className="eyebrow">{tr(lang, 'BOOKING', 'بکنگ')} {tracking.trackingNumber}</span><h2>{tracking.serviceName}</h2><p>{categoryLabel(tracking.category, lang)} <span>·</span> {tracking.area} <span>·</span> {tracking.scheduledDate} {tr(lang, 'at', 'بوقت')} {tracking.scheduledSlot}</p></div><StatusBadge status={tracking.status} /></div><div className="public-stepper">{BOOKING_STEPS.map((step, index) => <div className={cx('stepper-item', index < activeIdx && 'stepper-done', index === activeIdx && 'stepper-active', tracking.status === 'Cancelled' && 'stepper-muted')} key={step}><span className="stepper-node">{index < activeIdx ? <Check size={14} /> : index + 1}</span><small>{lang === 'ur' ? STATUS_META[step]?.ur || step : step}</small></div>)}</div><div className="track-info-row"><span><Clock3 size={15} />{tr(lang, 'Updated', 'اپ ڈیٹ')} {formatDateTime(tracking.lastUpdatedAt)}</span><span><ShieldCheck size={15} />{tr(lang, 'Private customer details are hidden', 'صارف کی نجی تفصیلات پوشیدہ ہیں')}</span></div></Card>
@@ -491,13 +494,13 @@ function useBookings(params = {}) {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const refresh = useCallback(async () => {
-    setLoading(true); setError('')
-    try { const { data } = await api.get('/api/bookings', { params: { limit: 100, ...params } }); setBookings(data.bookings || []) }
-    catch (e) { setError(getErrorMessage(e, 'Could not load bookings.')); }
-    finally { setLoading(false) }
+  const load = useCallback(async ({ signal, isInitial, isManual } = {}) => {
+    if (isInitial) setLoading(true)
+    try { const { data } = await api.get('/api/bookings', { params: { limit: 100, ...params }, signal }); setBookings(data.bookings || []); setError('') }
+    catch (e) { if ((isInitial || isManual) && !signal?.aborted) setError(getErrorMessage(e, 'Could not load bookings.')) }
+    finally { if (isInitial) setLoading(false) }
   }, [JSON.stringify(params)])
-  useEffect(() => { refresh() }, [refresh])
+  const refresh = usePolling(load, 4000, true)
   return { bookings, setBookings, loading, error, refresh }
 }
 
@@ -538,7 +541,6 @@ function CustomerBookings() {
 
 function BookingDetail() {
   const { id } = useParams()
-  const { socket } = useSocket()
   const [booking, setBooking] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -549,22 +551,34 @@ function BookingDetail() {
   const [comment, setComment] = useState('')
   const { refreshMe } = useAuth()
   const paymentKeyRef = useRef(null)
-  useEffect(() => { paymentKeyRef.current = null }, [id])
-  const load = useCallback(async () => { try { const { data } = await api.get(`/api/bookings/${id}`); setBooking(data.booking); if (data.booking.paymentStatus === 'paid') { const r = await api.get(`/api/bookings/${id}/receipt`); setReceipt(r.data.receipt) } } catch (error) { toastError('Could not load booking', getErrorMessage(error)) } finally { setLoading(false) } }, [id])
-  useEffect(() => { load() }, [load])
   useEffect(() => {
-    if (!socket || !id) return
-    socket.emit('booking:join', id)
-    const update = (payload) => { if (String(payload.bookingId) === String(id)) load() }
-    socket.on('booking:status_updated', update)
-    return () => socket.off('booking:status_updated', update)
-  }, [socket, id, load])
+    paymentKeyRef.current = null
+    setBooking(null)
+    setReceipt(null)
+    setLoading(true)
+  }, [id])
+  const load = useCallback(async ({ signal, isInitial, isManual } = {}) => {
+    try {
+      const { data } = await api.get(`/api/bookings/${id}`, { signal })
+      setBooking(data.booking)
+      if (data.booking.paymentStatus === 'paid') {
+        const receiptResponse = await api.get(`/api/bookings/${id}/receipt`, { signal })
+        setReceipt(receiptResponse.data.receipt)
+      }
+    } catch (error) {
+      if ((isInitial || isManual) && !signal?.aborted) toastError('Could not load booking', getErrorMessage(error))
+    } finally {
+      if (isInitial) setLoading(false)
+    }
+  }, [id])
+  const isActive = !booking || !['Completed', 'Cancelled'].includes(booking.status)
+  const refresh = usePolling(load, 4000, Boolean(id && isActive))
   const pay = async () => {
     const okay = await confirmAction({ title: 'Pay with Sahulat Wallet?', text: `We’ll charge ${formatPKR(booking.quotedPricePkr)}. This payment is protected against duplicate charges.`, confirmText: 'Pay securely' })
     if (!okay) return
     setBusy(true)
     if (!paymentKeyRef.current) paymentKeyRef.current = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
-    try { const { data } = await api.post(`/api/bookings/${id}/pay`, { method: 'Sahulat Wallet', amount: booking.quotedPricePkr }, { headers: { 'Idempotency-Key': paymentKeyRef.current } }); paymentKeyRef.current = null; setReceipt(data.receipt); await Promise.all([load(), refreshMe()]); toastSuccess('Payment complete', 'Your receipt is ready.') }
+    try { const { data } = await api.post(`/api/bookings/${id}/pay`, { method: 'Sahulat Wallet', amount: booking.quotedPricePkr }, { headers: { 'Idempotency-Key': paymentKeyRef.current } }); paymentKeyRef.current = null; setReceipt(data.receipt); await Promise.all([refresh(), refreshMe()]); toastSuccess('Payment complete', 'Your receipt is ready.') }
     catch (error) { toastError('Payment was not completed', getErrorMessage(error, 'Please check your balance and try again.')) }
     finally { setBusy(false) }
   }
@@ -572,7 +586,7 @@ function BookingDetail() {
   const cancelBooking = async () => {
     if (!await confirmAction({ title: 'Cancel this booking?', text: 'Cancellation terms depend on how close you are to the scheduled time.', confirmText: 'Cancel booking', danger: true })) return
     setBusy(true)
-    try { await api.patch(`/api/bookings/${id}/status`, { status: 'Cancelled', note: 'Cancelled by customer' }); await load(); toastSuccess('Booking cancelled', booking.trackingNumber) }
+    try { await api.patch(`/api/bookings/${id}/status`, { status: 'Cancelled', note: 'Cancelled by customer' }); await refresh(); toastSuccess('Booking cancelled', booking.trackingNumber) }
     catch (error) { toastError('Could not cancel booking', getErrorMessage(error)) }
     finally { setBusy(false) }
   }
@@ -581,7 +595,7 @@ function BookingDetail() {
   const activeIdx = BOOKING_STEPS.indexOf(booking.status)
   const canCancel = ['Requested', 'Accepted', 'On the way'].includes(booking.status)
   return <><PageIntro eyebrow={booking.trackingNumber} title={booking.serviceName} description={`${booking.category} · ${booking.area}, Karachi · ${booking.scheduledDate} at ${booking.scheduledSlot}`} action={<div className="button-pair"><StatusBadge status={booking.status} />{canCancel && <Button variant="danger" disabled={busy} onClick={cancelBooking}>Cancel booking</Button>}</div>} />
-    <div className="detail-page-grid"><div className="detail-main-column"><Card><div className="card-title-row"><div><span className="eyebrow">LIVE SERVICE PROGRESS</span><h3>Booking status</h3></div><span className="live-pill"><i className="connected" />Live</span></div><div className="public-stepper detail-stepper">{BOOKING_STEPS.map((step, index) => <div className={cx('stepper-item', index < activeIdx && 'stepper-done', index === activeIdx && 'stepper-active', booking.status === 'Cancelled' && 'stepper-muted')} key={step}><span className="stepper-node">{index < activeIdx ? <Check size={14} /> : index + 1}</span><small>{step}</small></div>)}</div><div className="history-list">{(booking.statusHistory || []).map((entry, i) => <div className="history-entry" key={`${entry.status}-${i}`}><span className="history-point"><i /></span><div><div><b>{entry.status}</b><time>{formatDateTime(entry.timestamp)}</time></div><small>{entry.role}{entry.note ? ` · ${entry.note}` : ''}</small></div></div>)}</div></Card>
+    <div className="detail-page-grid"><div className="detail-main-column"><Card><div className="card-title-row"><div><span className="eyebrow">LIVE SERVICE PROGRESS</span><h3>Booking status</h3></div><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span></div><div className="public-stepper detail-stepper">{BOOKING_STEPS.map((step, index) => <div className={cx('stepper-item', index < activeIdx && 'stepper-done', index === activeIdx && 'stepper-active', booking.status === 'Cancelled' && 'stepper-muted')} key={step}><span className="stepper-node">{index < activeIdx ? <Check size={14} /> : index + 1}</span><small>{step}</small></div>)}</div><div className="history-list">{(booking.statusHistory || []).map((entry, i) => <div className="history-entry" key={`${entry.status}-${i}`}><span className="history-point"><i /></span><div><div><b>{entry.status}</b><time>{formatDateTime(entry.timestamp)}</time></div><small>{entry.role}{entry.note ? ` · ${entry.note}` : ''}</small></div></div>)}</div></Card>
         {booking.status === 'Completed' && <Card className="payment-card"><div className="card-title-row"><div><span className="eyebrow">SERVICE COMPLETE</span><h3>{booking.paymentStatus === 'paid' ? 'Payment receipt' : 'Complete your payment'}</h3></div><CircleDollarSign size={20} /></div><div className="payment-summary"><span>Service total</span><b>{formatPKR(booking.quotedPricePkr)}</b></div>{booking.paymentStatus === 'unpaid' ? <Button onClick={pay} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <Wallet size={16} />}Pay with Sahulat Wallet</Button> : <div className="paid-banner"><CheckCircle2 size={17} />Paid securely · {receipt?.receiptNumber || 'Receipt available'}</div>}{booking.paymentStatus === 'paid' && !reviewed && !booking.review && <Button variant="outline" onClick={() => setReviewOpen(true)}><Star size={16} />Rate & review</Button>}</Card>}
       </div><aside className="detail-aside-column"><Card><div className="card-title-row"><div><span className="eyebrow">BOOKING DETAILS</span><h3>Service summary</h3></div><FileText size={18} /></div><div className="detail-list"><div><span>Tracking number</span><b className="font-mono-code">{booking.trackingNumber}</b></div><div><span>Provider</span><b>{booking.provider?.providerName || 'Assigned provider'} {booking.provider?.isVerified && <Verified />}</b></div><div><span>Scheduled</span><b>{booking.scheduledDate} · {booking.scheduledSlot}</b></div><div><span>Location</span><b>{booking.area}</b></div><div><span>Payment</span><b className="capitalize">{booking.paymentStatus}</b></div><div><span>Quoted price</span><b>{formatPKR(booking.quotedPricePkr)}</b></div></div></Card><Card className="detail-help"><ShieldCheck size={18} /><b>Your payment is protected</b><p>Payments are processed once. If a request needs retrying, your payment key prevents a duplicate charge.</p></Card>{receipt && <Link className="button button-outline full-width" to="/customer/wallet"><FileText size={16} />View digital receipt<ArrowRight size={14} /></Link>}</aside></div>
     {reviewOpen && <div className="modal-backdrop"><div className="modal-card review-modal"><div className="modal-header"><div><span className="eyebrow">SHARE YOUR EXPERIENCE</span><h2>How did it go?</h2></div><button className="icon-button" onClick={() => setReviewOpen(false)}><X size={18} /></button></div><p>Rate the service from {booking.provider?.providerName || 'your provider'}.</p><div className="star-picker">{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setRating(n)} aria-label={`${n} stars`}><Star size={30} fill={n <= rating ? 'currentColor' : 'none'} /></button>)}</div><label className="field-label">Your feedback<textarea className="field-input" rows="4" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What did you like?" /></label><div className="modal-actions"><Button variant="outline" onClick={() => setReviewOpen(false)}>Cancel</Button><Button onClick={submitReview} disabled={busy}>{busy ? 'Submitting…' : 'Submit review'}</Button></div></div></div>}
@@ -623,24 +637,16 @@ function ReceiptModal({ receipt, onClose }) {
 
 function ProviderDashboard() {
   const { bookings, loading, error, refresh } = useBookings()
-  const { socket, connected } = useSocket()
   const { providerProfile } = useAuth()
-  const [newJob, setNewJob] = useState(null)
+  const { notifications, markAsRead } = useNotifications()
+  const newJob = notifications.find((notification) => notification.type === 'booking:new_job' && !notification.isRead)
   const active = bookings.filter((b) => !['Completed', 'Cancelled'].includes(b.status))
   const completed = bookings.filter((b) => b.status === 'Completed')
   const earnings = completed.filter((b) => b.paymentStatus === 'paid').reduce((sum, b) => sum + Number(b.quotedPricePkr || 0), 0)
-  useEffect(() => {
-    if (!socket) return
-    const handler = (payload) => { setNewJob(payload); refresh() }
-    const notificationHandler = (payload) => { if (payload.type === 'booking:new_job') handler(payload.data || payload) }
-    socket.on('booking:new_job', handler)
-    socket.on('notification:new', notificationHandler)
-    return () => { socket.off('booking:new_job', handler); socket.off('notification:new', notificationHandler) }
-  }, [socket, refresh])
-  return <><PageIntro eyebrow="PROVIDER COMMAND" title="Good work starts here." description="Your jobs, schedule and earnings at a glance." action={<Link className="button button-outline" to="/provider/availability"><CalendarDays size={16} />Manage availability</Link>} />
+  return <><PageIntro eyebrow="PROVIDER COMMAND" title="Good work starts here." description="Your jobs, schedule and earnings at a glance." action={<div className="button-pair"><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span><Button variant="outline" onClick={refresh}>Refresh</Button><Link className="button button-outline" to="/provider/availability"><CalendarDays size={16} />Manage availability</Link></div>} />
     {!providerProfile && <div className="inline-alert"><FileCheck2 size={17} />Complete your provider profile to start receiving service requests.<Link to="/provider/onboarding">Get started<ArrowRight size={14} /></Link></div>}
-    {newJob && <div className="job-alert"><span className="job-alert-icon"><Zap size={18} /></span><span><b>New job request just came in</b><small>{newJob.trackingNumber || 'New booking'} · {newJob.serviceName || 'Service'} in {newJob.area || 'Karachi'}</small></span><Link to="/provider/jobs" className="button button-light button-small">View request<ArrowRight size={14} /></Link><button className="bare-icon" onClick={() => setNewJob(null)}><X size={16} /></button></div>}
-    <div className="metrics-grid"><MetricCard label="Jobs in progress" value={loading ? '—' : active.length} note={connected ? 'Live queue' : 'Updates reconnecting'} icon={BriefcaseBusiness} /><MetricCard label="Completed jobs" value={loading ? '—' : completed.length} note="All-time completions" icon={CheckCircle2} tone="green" /><MetricCard label="Paid earnings" value={formatPKR(earnings)} note="Based on completed payments" icon={TrendingUp} tone="blue" /></div>
+    {newJob && <div className="job-alert"><span className="job-alert-icon"><Zap size={18} /></span><span><b>New job request just came in</b><small>{newJob.data?.trackingNumber || 'New booking'} · {newJob.data?.serviceName || 'Service'} in {newJob.data?.area || 'Karachi'}</small></span><Link to="/provider/jobs" className="button button-light button-small">View request<ArrowRight size={14} /></Link><button className="bare-icon" onClick={() => markAsRead(newJob._id)}><X size={16} /></button></div>}
+    <div className="metrics-grid"><MetricCard label="Jobs in progress" value={loading ? '—' : active.length} note="Live Sync (Auto-updating)" icon={BriefcaseBusiness} /><MetricCard label="Completed jobs" value={loading ? '—' : completed.length} note="All-time completions" icon={CheckCircle2} tone="green" /><MetricCard label="Paid earnings" value={formatPKR(earnings)} note="Based on completed payments" icon={TrendingUp} tone="blue" /></div>
     <div className="dashboard-columns"><section className="dashboard-primary"><Card><div className="section-heading compact"><div><div className="eyebrow">YOUR ACTIVE JOBS</div><h2>Jobs to take care of</h2></div><Link className="inline-link" to="/provider/jobs">All jobs<ArrowRight size={14} /></Link></div>{loading ? <Loading /> : error ? <div className="inline-alert error-alert">{error}</div> : active.length ? <div className="booking-list">{active.slice(0, 5).map((booking) => <ProviderJobRow key={booking._id} booking={booking} refresh={refresh} />)}</div> : <EmptyState icon={BriefcaseBusiness} title="Your next job is on its way" text="New customer requests will appear here in real time." action={<Link to="/provider/onboarding" className="button button-outline">View provider profile</Link>} />}</Card></section><aside className="dashboard-aside"><Card className="provider-status-card"><span className="eyebrow">YOUR PROVIDER STATUS</span><div className="provider-status-main"><span className={cx('provider-status-icon', providerProfile?.isVerified && 'is-verified')}><BadgeCheck size={20} /></span><div><b>{providerProfile?.isVerified ? 'Verified provider' : providerProfile?.verificationStatus === 'pending' ? 'Under review' : providerProfile?.verificationStatus === 'rejected' ? 'Needs attention' : 'Not verified yet'}</b><small>{providerProfile?.category || 'Set up your provider profile'}</small></div></div><Link to="/provider/onboarding" className="button button-outline full-width">{providerProfile ? 'Manage profile' : 'Apply for verification'}<ArrowRight size={14} /></Link></Card><Card className="quick-links-card"><div className="eyebrow">PROVIDER TOOLS</div><Link to="/provider/jobs"><BriefcaseBusiness size={16} />Requests & active jobs<ChevronRight size={15} /></Link><Link to="/provider/availability"><CalendarDays size={16} />Availability calendar<ChevronRight size={15} /></Link><Link to="/provider/onboarding"><FileCheck2 size={16} />Verification documents<ChevronRight size={15} /></Link></Card></aside></div>
   </>
 }
@@ -663,12 +669,10 @@ function ProviderJobRow({ booking, refresh }) {
 function ProviderJobs() {
   const { bookings, loading, error, refresh } = useBookings()
   const [tab, setTab] = useState('Requests')
-  const { socket } = useSocket()
-  useEffect(() => { if (!socket) return; const handler = () => refresh(); socket.on('booking:new_job', handler); socket.on('notification:new', handler); return () => { socket.off('booking:new_job', handler); socket.off('notification:new', handler) } }, [socket, refresh])
   const requests = bookings.filter((b) => b.status === 'Requested')
   const active = bookings.filter((b) => !['Requested', 'Completed', 'Cancelled'].includes(b.status))
   const list = tab === 'Requests' ? requests : tab === 'Active jobs' ? active : bookings.filter((b) => ['Completed', 'Cancelled'].includes(b.status))
-  return <><PageIntro eyebrow="JOB MANAGEMENT" title="Requests & active jobs" description="Accept requests and keep customers updated as work progresses." action={<span className="live-pill"><i className="connected" />Live queue</span>} /><div className="tabs-row">{['Requests', 'Active jobs', 'History'].map((t) => <button key={t} className={tab === t ? 'tab-active' : ''} onClick={() => setTab(t)}>{t}<span>{t === 'Requests' ? requests.length : t === 'Active jobs' ? active.length : bookings.length - requests.length - active.length}</span></button>)}</div><Card>{loading ? <Loading /> : error ? <div className="inline-alert error-alert">{error}</div> : list.length ? <div className="provider-jobs-list">{list.map((booking) => <div className="job-card" key={booking._id}><div className="job-card-head"><span className="job-card-icon"><BriefcaseBusiness size={18} /></span><div><b>{booking.serviceName}</b><small>{booking.trackingNumber}</small></div><StatusBadge status={booking.status} /></div><div className="job-card-details"><span><MapPin size={14} />{booking.area}, Karachi</span><span><CalendarDays size={14} />{booking.scheduledDate}</span><span><Clock3 size={14} />{booking.scheduledSlot}</span><span><CircleDollarSign size={14} />{formatPKR(booking.quotedPricePkr)}</span></div>{booking.notes && <p className="job-customer-note">Customer note: {booking.notes}</p>}<ProviderJobRow booking={booking} refresh={refresh} /></div>)}</div> : <EmptyState icon={BriefcaseBusiness} title={tab === 'Requests' ? 'All caught up' : 'No jobs to show'} text={tab === 'Requests' ? 'New requests will appear here as soon as a customer books you.' : 'Jobs that match this filter will appear here.'} />}</Card></>
+  return <><PageIntro eyebrow="JOB MANAGEMENT" title="Requests & active jobs" description="Accept requests and keep customers updated as work progresses." action={<div className="button-pair"><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span><Button variant="outline" onClick={refresh}>Refresh</Button></div>} /><div className="tabs-row">{['Requests', 'Active jobs', 'History'].map((t) => <button key={t} className={tab === t ? 'tab-active' : ''} onClick={() => setTab(t)}>{t}<span>{t === 'Requests' ? requests.length : t === 'Active jobs' ? active.length : bookings.length - requests.length - active.length}</span></button>)}</div><Card>{loading ? <Loading /> : error ? <div className="inline-alert error-alert">{error}</div> : list.length ? <div className="provider-jobs-list">{list.map((booking) => <div className="job-card" key={booking._id}><div className="job-card-head"><span className="job-card-icon"><BriefcaseBusiness size={18} /></span><div><b>{booking.serviceName}</b><small>{booking.trackingNumber}</small></div><StatusBadge status={booking.status} /></div><div className="job-card-details"><span><MapPin size={14} />{booking.area}, Karachi</span><span><CalendarDays size={14} />{booking.scheduledDate}</span><span><Clock3 size={14} />{booking.scheduledSlot}</span><span><CircleDollarSign size={14} />{formatPKR(booking.quotedPricePkr)}</span></div>{booking.notes && <p className="job-customer-note">Customer note: {booking.notes}</p>}<ProviderJobRow booking={booking} refresh={refresh} /></div>)}</div> : <EmptyState icon={BriefcaseBusiness} title={tab === 'Requests' ? 'All caught up' : 'No jobs to show'} text={tab === 'Requests' ? 'New requests will appear here as soon as a customer books you.' : 'Jobs that match this filter will appear here.'} />}</Card></>
 }
 
 function ProviderOnboarding() {
@@ -721,24 +725,34 @@ function ProviderAvailabilityPage() {
 }
 
 function AdminDashboard() {
-  const { notifications, connected } = useSocket()
+  const { notifications } = useNotifications()
   const [analytics, setAnalytics] = useState(null)
   const [loading, setLoading] = useState(true)
-  const load = useCallback(async () => { setLoading(true); try { const { data } = await api.get('/api/admin/analytics'); setAnalytics(data.analytics) } catch (e) { toastError('Analytics unavailable', getErrorMessage(e)) } finally { setLoading(false) } }, [])
-  useEffect(() => { load() }, [load])
+  const load = useCallback(async ({ signal, isInitial, isManual } = {}) => {
+    if (isInitial) setLoading(true)
+    try {
+      const { data } = await api.get('/api/admin/analytics', { signal })
+      setAnalytics(data.analytics)
+    } catch (error) {
+      if ((isInitial || isManual) && !signal?.aborted) toastError('Analytics unavailable', getErrorMessage(error))
+    } finally {
+      if (isInitial) setLoading(false)
+    }
+  }, [])
+  const refresh = usePolling(load, 9000, true)
   const exportCsv = async () => {
     try { const response = await api.get('/api/admin/export/csv', { params: { limit: 5000 }, responseType: 'blob' }); const url = URL.createObjectURL(response.data); const a = document.createElement('a'); a.href = url; a.download = 'sahulat-bookings-report.csv'; a.click(); URL.revokeObjectURL(url) }
     catch (e) { toastError('Export failed', getErrorMessage(e)) }
   }
   if (loading) return <><PageIntro eyebrow="MARKETPLACE OPERATIONS" title="Marketplace overview." description="A real-time view of Sahulat’s services and operations." /><Loading /></>
-  if (!analytics) return <EmptyState icon={Activity} title="Analytics unavailable" text="The dashboard could not load marketplace metrics." action={<Button onClick={load}>Try again</Button>} />
+  if (!analytics) return <EmptyState icon={Activity} title="Analytics unavailable" text="The dashboard could not load marketplace metrics." action={<Button onClick={refresh}>Try again</Button>} />
   const statusMax = Math.max(1, ...analytics.bookingsByStatus.map((row) => row.count))
   const categoryMax = Math.max(1, ...analytics.bookingsByCategory.map((row) => row.count))
   const areaMax = Math.max(1, ...analytics.bookingsByArea.map((row) => row.count))
-  return <><PageIntro eyebrow="MARKETPLACE OPERATIONS" title="Marketplace overview." description="A real-time view of Sahulat’s services and operations." action={<div className="button-pair"><Button variant="outline" onClick={() => window.print()}><Printer size={15} />Print report</Button><Button onClick={exportCsv}><Download size={15} />Export CSV</Button></div>} />
+  return <><PageIntro eyebrow="MARKETPLACE OPERATIONS" title="Marketplace overview." description="A real-time view of Sahulat’s services and operations." action={<div className="button-pair"><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span><Button variant="outline" onClick={refresh}>Refresh</Button><Button variant="outline" onClick={() => window.print()}><Printer size={15} />Print report</Button><Button onClick={exportCsv}><Download size={15} />Export CSV</Button></div>} />
     <div className="metrics-grid admin-metrics"><MetricCard label="Total bookings" value={analytics.totalBookings.toLocaleString()} note="All marketplace requests" icon={ListChecks} /><MetricCard label="Simulated revenue" value={formatPKR(analytics.revenue.totalRevenuePkr)} note={`${analytics.revenue.paidTransactions} paid transactions`} icon={TrendingUp} tone="green" /><MetricCard label="Verified providers" value={analytics.providers.verified || 0} note={`${analytics.providers.total || 0} total provider profiles`} icon={BadgeCheck} tone="blue" /><MetricCard label="Pending approvals" value={analytics.providers.pending || 0} note="Applications awaiting review" icon={Clock3} tone="amber" /></div>
     <div className="analytics-grid"><Card><div className="card-title-row"><div><span className="eyebrow">BOOKINGS</span><h3>By status</h3></div><Activity size={18} /></div><div className="chart-list">{analytics.bookingsByStatus.map((row) => <div className="chart-row" key={row.status}><div><span>{row.status}</span><b>{row.count}</b></div><div className="chart-track"><i style={{ width: `${Math.max(3, row.count / statusMax * 100)}%` }} /></div></div>)}</div></Card><Card><div className="card-title-row"><div><span className="eyebrow">POPULAR SERVICES</span><h3>By category</h3></div><SlidersHorizontal size={18} /></div><div className="chart-list">{analytics.bookingsByCategory.map((row) => <div className="chart-row" key={row.category}><div><span>{row.category}</span><b>{row.count}</b></div><div className="chart-track chart-track-cyan"><i style={{ width: `${Math.max(3, row.count / categoryMax * 100)}%` }} /></div></div>)}</div></Card><Card className="analytics-wide"><div className="card-title-row"><div><span className="eyebrow">KARACHI COVERAGE</span><h3>Bookings by area</h3></div><MapPin size={18} /></div><div className="area-chart">{analytics.bookingsByArea.slice(0, 10).map((row, i) => <div className="area-bar-row" key={row.area}><span>{row.area}</span><div className="area-bar-track"><i style={{ width: `${Math.max(4, row.count / areaMax * 100)}%` }} /></div><b>{row.count}</b><small>{analytics.totalBookings ? Math.round(row.count / analytics.totalBookings * 100) : 0}%</small><span className="area-bar-rank">{String(i + 1).padStart(2, '0')}</span></div>)}</div></Card></div>
-    <Card className="admin-activity-feed"><div className="card-title-row"><div><span className="eyebrow">MARKETPLACE SIGNALS</span><h3>Recent activity</h3></div><span className="live-pill"><i className={connected ? 'connected' : ''} />{connected ? 'Live feed' : 'Reconnecting'}</span></div>{notifications.length ? <div className="activity-feed-list">{notifications.slice(0, 6).map((notification) => <div className="activity-feed-item" key={notification._id}><span className="activity-feed-icon"><Activity size={14} /></span><span><b>{notification.title}</b><small>{notification.message}</small></span><time>{formatDateTime(notification.createdAt)}</time></div>)}</div> : <p className="muted-text">Marketplace events and review updates will appear here in real time.</p>}</Card>
+    <Card className="admin-activity-feed"><div className="card-title-row"><div><span className="eyebrow">MARKETPLACE SIGNALS</span><h3>Recent activity</h3></div><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span></div>{notifications.length ? <div className="activity-feed-list">{notifications.slice(0, 6).map((notification) => <div className="activity-feed-item" key={notification._id}><span className="activity-feed-icon"><Activity size={14} /></span><span><b>{notification.title}</b><small>{notification.message}</small></span><time>{formatDateTime(notification.createdAt)}</time></div>)}</div> : <p className="muted-text">Marketplace events and review updates will appear here in real time.</p>}</Card>
     <div className="admin-shortcuts"><Link to="/admin/providers"><ShieldCheck size={17} />Review provider applications<ChevronRight size={15} /></Link><Link to="/admin/bookings"><ListChecks size={17} />Open marketplace ledger<ChevronRight size={15} /></Link></div>
   </>
 }
@@ -750,14 +764,26 @@ function AdminProviders() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
-  const load = useCallback(async () => { setLoading(true); setError(''); try { const { data } = await api.get('/api/admin/providers', { params: { verificationStatus: status || undefined, search: search || undefined, limit: 100 } }); setProviders(data.providers || []) } catch (e) { setError(getErrorMessage(e)) } finally { setLoading(false) } }, [status, search])
-  useEffect(() => { load() }, [load])
+  const load = useCallback(async ({ signal, isInitial, isManual } = {}) => {
+    if (isInitial) setLoading(true)
+    if (isInitial || isManual) setError('')
+    try {
+      const { data } = await api.get('/api/admin/providers', { params: { verificationStatus: status || undefined, search: search || undefined, limit: 100 }, signal })
+      setProviders(data.providers || [])
+      setError('')
+    } catch (error) {
+      if ((isInitial || isManual) && !signal?.aborted) setError(getErrorMessage(error))
+    } finally {
+      if (isInitial) setLoading(false)
+    }
+  }, [status, search])
+  const refresh = usePolling(load, 9000, true)
   const review = async (provider, action) => {
     let reason
     if (action === 'reject') { reason = await promptInput({ title: `Reject ${provider.providerName}?`, inputLabel: 'Reason for rejection', placeholder: 'Explain what needs to be corrected', confirmText: 'Reject application' }); if (!reason) return }
     else if (!await confirmAction({ title: 'Approve provider?', text: `${provider.providerName} will receive the Verified badge.`, confirmText: 'Approve provider' })) return
     setBusy(provider._id)
-    try { await api.patch(`/api/admin/providers/${provider._id}/verify`, action === 'approve' ? { action } : { action, reason }); toastSuccess(action === 'approve' ? 'Provider verified' : 'Application rejected', provider.providerName); await load() }
+    try { await api.patch(`/api/admin/providers/${provider._id}/verify`, action === 'approve' ? { action } : { action, reason }); toastSuccess(action === 'approve' ? 'Provider verified' : 'Application rejected', provider.providerName); await refresh() }
     catch (e) { toastError('Could not update verification', getErrorMessage(e)) }
     finally { setBusy('') }
   }
@@ -778,19 +804,27 @@ function AdminBookings() {
   const [expanded, setExpanded] = useState('')
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
-  const load = useCallback(async () => {
-    setLoading(true); setError('')
-    try { const { data } = await api.get('/api/admin/bookings', { params: { search: search || undefined, status: status || undefined, category: category || undefined, area: area || undefined, paymentStatus: paymentStatus || undefined, page, limit: 25 } }); setBookings(data.bookings || []); setPages(data.pages || 1) }
-    catch (e) { setError(getErrorMessage(e)) }
-    finally { setLoading(false) }
+  const load = useCallback(async ({ signal, isInitial, isManual } = {}) => {
+    if (isInitial) setLoading(true)
+    if (isInitial || isManual) setError('')
+    try {
+      const { data } = await api.get('/api/admin/bookings', { params: { search: search || undefined, status: status || undefined, category: category || undefined, area: area || undefined, paymentStatus: paymentStatus || undefined, page, limit: 25 }, signal })
+      setBookings(data.bookings || [])
+      setPages(data.pages || 1)
+      setError('')
+    } catch (error) {
+      if ((isInitial || isManual) && !signal?.aborted) setError(getErrorMessage(error))
+    } finally {
+      if (isInitial) setLoading(false)
+    }
   }, [search, status, category, area, paymentStatus, page])
-  useEffect(() => { load() }, [load])
+  const refresh = usePolling(load, 9000, true)
   const viewReceipt = async (bookingId) => {
     try { const { data } = await api.get(`/api/bookings/${bookingId}/receipt`); setReceipt(data.receipt) }
     catch (e) { toastError('Receipt unavailable', getErrorMessage(e)) }
   }
   const statuses = ['Requested', 'Accepted', 'On the way', 'In Progress', 'Completed', 'Cancelled']
-  return <><PageIntro eyebrow="MARKETPLACE OPERATIONS" title="All bookings." description="Search and inspect booking records, payment state and immutable progress history." action={<span className="live-pill"><ListChecks size={14} />Global ledger</span>} /><Card className="ledger-filter-card"><div className="ledger-filters"><label className="table-search"><Search size={16} /><input placeholder="Tracking ID, service, customer…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} /></label><select className="field-input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="">All statuses</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select><select className="field-input" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1) }}><option value="">All categories</option>{SERVICE_CATEGORIES.map((s) => <option key={s}>{s}</option>)}</select><select className="field-input" value={area} onChange={(e) => { setArea(e.target.value); setPage(1) }}><option value="">All areas</option>{KARACHI_AREAS.map((s) => <option key={s}>{s}</option>)}</select><select className="field-input" value={paymentStatus} onChange={(e) => { setPaymentStatus(e.target.value); setPage(1) }}><option value="">All payments</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option><option value="refunded">Refunded</option></select></div></Card>
+  return <><PageIntro eyebrow="MARKETPLACE OPERATIONS" title="All bookings." description="Search and inspect booking records, payment state and immutable progress history." action={<div className="button-pair"><span className="live-pill"><i className="connected" />Live Sync (Auto-updating)</span><Button variant="outline" onClick={refresh}>Refresh</Button></div>} /><Card className="ledger-filter-card"><div className="ledger-filters"><label className="table-search"><Search size={16} /><input placeholder="Tracking ID, service, customer…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} /></label><select className="field-input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="">All statuses</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select><select className="field-input" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1) }}><option value="">All categories</option>{SERVICE_CATEGORIES.map((s) => <option key={s}>{s}</option>)}</select><select className="field-input" value={area} onChange={(e) => { setArea(e.target.value); setPage(1) }}><option value="">All areas</option>{KARACHI_AREAS.map((s) => <option key={s}>{s}</option>)}</select><select className="field-input" value={paymentStatus} onChange={(e) => { setPaymentStatus(e.target.value); setPage(1) }}><option value="">All payments</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option><option value="refunded">Refunded</option></select></div></Card>
     <Card className="admin-booking-table-card">{loading ? <Loading /> : error ? <div className="inline-alert error-alert">{error}</div> : bookings.length ? <><div className="responsive-table-wrap"><table className="admin-table"><thead><tr><th>Tracking / Service</th><th>Customer</th><th>Provider</th><th>Area / Date</th><th>Status</th><th>Amount / Payment</th><th></th></tr></thead><tbody>{bookings.map((booking) => <BookingTableRows key={booking._id} booking={booking} expanded={expanded === booking._id} onToggle={() => setExpanded(expanded === booking._id ? '' : booking._id)} onViewReceipt={() => viewReceipt(booking._id)} />)}</tbody></table></div><div className="table-pagination"><span>Page {page} of {pages}</span><div><Button variant="outline" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button><Button variant="outline" disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))}>Next<ArrowRight size={14} /></Button></div></div></> : <EmptyState icon={Search} title="No bookings match" text="Try clearing some filters or using a different search." />}</Card>{receipt && <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />}</>
 }
 

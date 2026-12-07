@@ -1,43 +1,20 @@
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
-import { getIO } from '../sockets/socket.js';
 
 export const createNotification = async ({
   recipientId,
   type = 'system',
   title,
   message,
-  data = {},
-  emit = true,
-  extraRooms = []
+  data = {}
 }) => {
-  const notification = await Notification.create({
+  return Notification.create({
     recipient: recipientId,
     type,
     title,
     message,
     data
   });
-
-  if (emit) {
-    const io = getIO();
-    if (io) {
-      const payload = {
-        notificationId: notification._id,
-        type,
-        title,
-        message,
-        data,
-        isRead: false,
-        createdAt: notification.createdAt
-      };
-      const rooms = Array.from(new Set([`user:${recipientId.toString()}`, ...extraRooms]));
-      io.to(rooms).emit(type, payload);
-      io.to(`user:${recipientId.toString()}`).emit('notification:new', payload);
-    }
-  }
-
-  return notification;
 };
 
 export const notifyManyRecipients = async ({
@@ -45,11 +22,10 @@ export const notifyManyRecipients = async ({
   type = 'system',
   title,
   message,
-  data = {},
-  extraRooms = []
+  data = {}
 }) => {
   const uniqueIds = Array.from(new Set(recipientIds.filter(Boolean).map((id) => id.toString())));
-  if (uniqueIds.length === 0 && extraRooms.length === 0) return [];
+  if (uniqueIds.length === 0) return [];
 
   const docs = uniqueIds.map((recipient) => ({
     recipient,
@@ -59,32 +35,7 @@ export const notifyManyRecipients = async ({
     data
   }));
 
-  const saved = docs.length > 0 ? await Notification.insertMany(docs) : [];
-
-  const io = getIO();
-  if (io) {
-    const rooms = Array.from(new Set([...uniqueIds.map((id) => `user:${id}`), ...extraRooms]));
-    const payload = {
-      type,
-      title,
-      message,
-      data,
-      createdAt: new Date().toISOString()
-    };
-    if (rooms.length > 0) {
-      io.to(rooms).emit(type, payload);
-    }
-    saved.forEach((doc) => {
-      io.to(`user:${doc.recipient.toString()}`).emit('notification:new', {
-        notificationId: doc._id,
-        ...payload,
-        isRead: false,
-        createdAt: doc.createdAt
-      });
-    });
-  }
-
-  return saved;
+  return Notification.insertMany(docs);
 };
 
 export const notifyAdmins = async ({ type = 'system', title, message, data = {} }) => {
@@ -95,7 +46,6 @@ export const notifyAdmins = async ({ type = 'system', title, message, data = {} 
     type,
     title,
     message,
-    data,
-    extraRooms: ['role:admins']
+    data
   });
 };

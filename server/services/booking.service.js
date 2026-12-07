@@ -5,7 +5,6 @@ import ProviderAvailability from '../models/ProviderAvailability.js';
 import Service from '../models/Service.js';
 import { generateTrackingNumber } from './tracking.service.js';
 import { createNotification, notifyAdmins } from './notification.service.js';
-import { getIO } from '../sockets/socket.js';
 import { createHttpError, isValidDateString, isValidSlotString } from '../utils/validators.util.js';
 
 export const VALID_TRANSITIONS = {
@@ -201,7 +200,6 @@ export const createBooking = async ({ customerUser, payload }) => {
     throw error;
   }
 
-  // Real-time notifications: booking:new_job to Provider, role:providers, and Admins
   const eventData = {
     bookingId: booking._id,
     trackingNumber: booking.trackingNumber,
@@ -219,8 +217,7 @@ export const createBooking = async ({ customerUser, payload }) => {
     type: 'booking:new_job',
     title: `New Job Request: ${booking.trackingNumber}`,
     message: `${customerUser.name} requested ${booking.serviceName} in ${booking.area} on ${booking.scheduledDate} at ${booking.scheduledSlot}.`,
-    data: eventData,
-    extraRooms: ['role:providers']
+    data: eventData
   });
 
   await notifyAdmins({
@@ -331,8 +328,7 @@ export const transitionBookingStatus = async ({ booking, actorUser, nextStatus, 
     type: 'booking:status_updated',
     title: `Booking ${booking.trackingNumber}: ${nextStatus}`,
     message: `Your ${booking.serviceName} booking is now '${nextStatus}'.`,
-    data: eventData,
-    extraRooms: [`booking:${booking._id.toString()}`]
+    data: eventData
   });
 
   // Notify Assigned Provider
@@ -344,11 +340,12 @@ export const transitionBookingStatus = async ({ booking, actorUser, nextStatus, 
     data: eventData
   });
 
-  // Emit to Admins
-  const io = getIO();
-  if (io) {
-    io.to('role:admins').emit('booking:status_updated', eventData);
-  }
+  await notifyAdmins({
+    type: 'booking:status_updated',
+    title: `Booking ${booking.trackingNumber}: ${nextStatus}`,
+    message: `${booking.serviceName} in ${booking.area} is now '${nextStatus}'.`,
+    data: eventData
+  });
 
   return booking;
 };

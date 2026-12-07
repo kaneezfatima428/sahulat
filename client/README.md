@@ -1,6 +1,6 @@
 # Sahulat client
 
-The Sahulat web app is a React 18 single-page application built with Vite, Tailwind CSS, React Router, Axios, React Hook Form and Socket.IO Client.
+The Sahulat web app is a React 18 single-page application built with Vite, Tailwind CSS, React Router, Axios and React Hook Form. Booking, tracking and notification updates use visibility-aware HTTP polling.
 
 ## Run locally
 
@@ -8,7 +8,7 @@ The Sahulat web app is a React 18 single-page application built with Vite, Tailw
 2. From this directory, run `npm install` and then `npm run dev`.
 3. Open `http://localhost:5173`.
 
-Vite proxies `/api`, `/uploads` and `/socket.io` to the local API. To use another deployment, copy `.env.example` to `.env.local` and set `VITE_API_URL` and `VITE_SOCKET_URL`. `VITE_DEMO_ADMIN_EMAIL` controls only the email prefilled by the admin demo button. These are public client settings; keep passwords and invite codes in the server environment.
+Vite proxies `/api` and `/uploads` to the local API. To use another deployment, copy `.env.example` to `.env.local` and set `VITE_API_URL`. `VITE_DEMO_ADMIN_EMAIL` controls only the email prefilled by the admin demo button. These are public client settings; keep passwords and invite codes in the server environment.
 
 Run `npm run build` to generate the production bundle in `dist/`.
 

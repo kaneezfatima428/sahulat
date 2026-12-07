@@ -4,7 +4,6 @@ import test, { after, before } from 'node:test';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { io as ioClient } from 'socket.io-client';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test_sahulat_secret_key_2026';
@@ -13,8 +12,7 @@ process.env.ADMIN_INVITE_CODE = 'SAHULAT-TEST-ADMIN-2026';
 import '../config/env.js';
 import { env } from '../config/env.js';
 import connectDB from '../config/db.js';
-import app, { allowedOrigins } from '../app.js';
-import { initSocket } from '../sockets/socket.js';
+import app from '../app.js';
 import User from '../models/User.js';
 import Service from '../models/Service.js';
 import ProviderProfile from '../models/ProviderProfile.js';
@@ -28,10 +26,8 @@ import Review from '../models/Review.js';
 import Counter from '../models/Counter.js';
 
 let httpServer;
-let ioServer;
 let baseUrl;
 let dbConnected = false;
-const activeSockets = [];
 
 const getTestMongoUri = () => {
   const base = env.mongoUri || 'mongodb://127.0.0.1:27017/sahulat_test';
@@ -101,7 +97,6 @@ before(async () => {
   }
 
   httpServer = http.createServer(app);
-  ioServer = initSocket(httpServer, allowedOrigins);
   await new Promise((resolve) => httpServer.listen(0, resolve));
   const { port } = httpServer.address();
   baseUrl = `http://127.0.0.1:${port}`;
@@ -109,16 +104,6 @@ before(async () => {
 });
 
 after(async () => {
-  for (const s of activeSockets) {
-    try {
-      s.close();
-    } catch {
-      // ignore
-    }
-  }
-  if (ioServer) {
-    ioServer.close();
-  }
   if (dbConnected) {
     await clearDatabase();
     await mongoose.disconnect();
@@ -197,7 +182,7 @@ test('1. Auth, Strict Admin Invite Code & RBAC', async () => {
   assert.equal(forbiddenAdmin.status, 403);
 });
 
-test('2. Full Lifecycle: Provider Onboarding, Verification, Socket.IO, Booking, Immutability, Idempotent Wallet, AI & Analytics', async () => {
+test('2. Full Lifecycle: Provider Onboarding, Verification, Booking, Immutability, Idempotent Wallet, AI & Analytics', async () => {
   assert.ok(dbConnected, 'MongoDB test database must be reachable');
 
   const adminLogin = await request(app).post('/api/auth/login').send({
@@ -232,51 +217,6 @@ test('2. Full Lifecycle: Provider Onboarding, Verification, Socket.IO, Booking, 
   });
   assert.equal(provReg.status, 201);
   const providerToken = provReg.body.token;
-
-  // Socket.IO: reject unauthenticated connection
-  await assert.rejects(
-    () =>
-      new Promise((resolve, reject) => {
-        const badSocket = ioClient(baseUrl, {
-          transports: ['websocket'],
-          reconnection: false
-        });
-        badSocket.on('connect', () => {
-          badSocket.close();
-          resolve('connected');
-        });
-        badSocket.on('connect_error', (err) => {
-          badSocket.close();
-          reject(err);
-        });
-      })
-  );
-
-  // Socket.IO: connect authenticated Customer & Provider sockets
-  const receivedCustomerEvents = [];
-  const receivedProviderEvents = [];
-
-  const custSocket = ioClient(baseUrl, {
-    auth: { token: customerToken },
-    transports: ['websocket'],
-    reconnection: false
-  });
-  const provSocket = ioClient(baseUrl, {
-    auth: { token: providerToken },
-    transports: ['websocket'],
-    reconnection: false
-  });
-  activeSockets.push(custSocket, provSocket);
-
-  await Promise.all([
-    new Promise((resolve) => custSocket.on('connect', resolve)),
-    new Promise((resolve) => provSocket.on('connect', resolve))
-  ]);
-
-  custSocket.on('booking:status_updated', (payload) => receivedCustomerEvents.push(payload));
-  custSocket.on('wallet:payment_received', (payload) => receivedCustomerEvents.push(payload));
-  provSocket.on('booking:new_job', (payload) => receivedProviderEvents.push(payload));
-  provSocket.on('provider:verification_updated', (payload) => receivedProviderEvents.push(payload));
 
   // Provider applies with Multer document upload (local fallback)
   const applyRes = await request(app)
@@ -337,6 +277,12 @@ test('2. Full Lifecycle: Provider Onboarding, Verification, Socket.IO, Booking, 
   assert.equal(bookRes.body.booking.trackingNumber, 'SH-2026-0001');
   assert.equal(bookRes.body.booking.status, 'Requested');
   assert.equal(bookRes.body.booking.statusHistory.length, 1);
+  const bookingList = await request(app)
+    .get('/api/bookings')
+    .set('Authorization', `Bearer ${customerToken}`);
+  assert.equal(bookingList.status, 200);
+  assert.equal(bookingList.headers['cache-control'], 'no-store');
+  assert.equal(bookingList.body.bookings[0].statusHistory.length, 1);
   const bookingId = bookRes.body.booking._id;
 
   // Double-booking the exact same slot -> 409 Conflict
@@ -486,6 +432,7 @@ test('2. Full Lifecycle: Provider Onboarding, Verification, Socket.IO, Booking, 
   // Public Non-PII Tracking
   const trackRes = await request(app).get('/api/public/track/SH-2026-0001');
   assert.equal(trackRes.status, 200);
+  assert.equal(trackRes.headers['cache-control'], 'no-store');
   assert.equal(trackRes.body.tracking.status, 'Completed');
   assert.equal(trackRes.body.tracking.timeline.length, 5);
   assert.equal(trackRes.body.tracking.customer, undefined);
@@ -495,6 +442,9 @@ test('2. Full Lifecycle: Provider Onboarding, Verification, Socket.IO, Booking, 
     .get('/api/notifications')
     .set('Authorization', `Bearer ${customerToken}`);
   assert.equal(notifRes.status, 200);
+  assert.equal(notifRes.headers['cache-control'], 'no-store');
+  assert.ok(Array.isArray(notifRes.body.notifications));
+  assert.equal(typeof notifRes.body.unreadCount, 'number');
   assert.ok(notifRes.body.unreadCount >= 4);
   const firstNotifId = notifRes.body.notifications[0]._id;
 
@@ -508,14 +458,6 @@ test('2. Full Lifecycle: Provider Onboarding, Verification, Socket.IO, Booking, 
     .set('Authorization', `Bearer ${customerToken}`);
   assert.equal(markAll.status, 200);
   assert.equal(markAll.body.unreadCount, 0);
-
-  // Wait briefly for Socket.IO delivery and verify real-time events
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  assert.ok(receivedProviderEvents.length >= 2, 'Provider socket should receive verification and new job events');
-  assert.ok(receivedCustomerEvents.length >= 4, 'Customer socket should receive status and payment events');
-
-  custSocket.close();
-  provSocket.close();
 
   // Sahulat AI Assistant (English & Urdu)
   const aiEn = await request(app)

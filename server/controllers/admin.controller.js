@@ -145,7 +145,7 @@ export const listAdminBookings = asyncHandler(async (req, res) => {
     Booking.find(filter)
       .populate('customer', 'name email phone area')
       .populate('provider', 'providerName externalProviderId category isVerified')
-      .sort({ createdAt: -1 })
+      .sort({ updatedAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),

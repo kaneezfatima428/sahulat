@@ -14,7 +14,7 @@ const TRANSLATIONS = {
     navRegister: 'Get Started',
     navDashboard: 'Dashboard',
     navAi: 'Sahulat AI',
-    heroBadge: 'Karachi’s Everyday Super-App · Live Socket.IO + Idempotent Wallet',
+    heroBadge: 'Karachi’s Everyday Super-App · Live Sync + Idempotent Wallet',
     heroTitle: 'Home Services, Health, Bills & Tutoring — Tracked Live.',
     heroSubtitle:
       'Book verified professionals across Karachi, pay safely with Sahulat Wallet (zero double-charges), and track every step from Request to Completion in real time.',
@@ -39,8 +39,8 @@ const TRANSLATIONS = {
     completeProfile: 'Complete your profile',
     profileTrusted: 'Your profile is trusted by customers',
     submitDocuments: 'Submit your documents to get verified',
-    liveUpdatesOn: 'Live updates on',
-    liveUpdatesOffline: 'Live updates offline',
+    liveUpdatesOn: 'Live Sync (Auto-updating)',
+    liveUpdatesOffline: 'Live Sync (Auto-updating)',
     needHelp: 'Need help?',
     backToSahulat: 'Back to Sahulat',
     restoringSession: 'Restoring your secure session…',
@@ -68,7 +68,7 @@ const TRANSLATIONS = {
     navRegister: 'رجسٹر کریں',
     navDashboard: 'ڈیش بورڈ',
     navAi: 'سہولت AI',
-    heroBadge: 'کراچی کی سپر ایپ · لائیو Socket.IO اور محفوظ والٹ',
+    heroBadge: 'کراچی کی سپر ایپ · لائیو اپ ڈیٹس اور محفوظ والٹ',
     heroTitle: 'گھریلو سروسز، صحت، بلز اور ٹیوشن — لائیو ٹریکنگ کے ساتھ۔',
     heroSubtitle:
       'کراچی بھر میں تصدیق شدہ ماہرین بُک کریں، سہولت والٹ سے محفوظ ادائیگی کریں (بغیر ڈبل چارج)، اور ہر مرحلہ لائیو دیکھیں۔',

@@ -110,6 +110,14 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+// Polling clients must always see the latest database state.
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET') {
+    res.set('Cache-Control', 'no-store');
+  }
+  next();
+});
+
 // Ensure MongoDB connection on /api requests (handles serverless cold starts)
 app.use('/api', async (req, res, next) => {
   if (req.path === '/health') return next();

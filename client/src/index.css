@@ -69,6 +69,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .popover-heading b, .popover-heading small { display: block; }
 .popover-heading b { font-size: 12px; }
 .popover-heading small { color: var(--muted); font-size: 10px; }
+.sync-status-pill { padding: 8px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; text-align: center; }
 .text-button { padding: 5px; border: 0; background: transparent; color: #71d8ce; font-size: 10px; font-weight: 700; }
 .notification-list { max-height: 340px; overflow-y: auto; }
 .notification-item { width: 100%; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; border: 0; border-bottom: 1px solid rgba(148, 190, 195, .08); background: transparent; text-align: left; }

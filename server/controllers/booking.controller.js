@@ -48,7 +48,7 @@ export const listBookingsHandler = asyncHandler(async (req, res) => {
     Booking.find(filter)
       .populate('customer', 'name email phone area')
       .populate('provider', 'providerName category serviceName isVerified ratingAvg')
-      .sort({ createdAt: -1 })
+      .sort({ updatedAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
