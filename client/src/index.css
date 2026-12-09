@@ -1438,3 +1438,118 @@ body { color: #183437; background: #f4f8f7; }
 ::-webkit-scrollbar-track { background: #eef4f2; }
 ::-webkit-scrollbar-thumb { background: rgba(15, 118, 110, .3); }
 ::-webkit-scrollbar-thumb:hover { background: rgba(14, 116, 144, .45); }
+
+/* Responsive layout guardrails */
+html, body { min-width: 320px; }
+img, video, canvas, svg { max-width: 100%; }
+.surface-card, .glass-card, .metric-card, .dashboard-primary, .dashboard-aside,
+.detail-main-column, .detail-aside-column, .catalog-content, .page-intro,
+.tracking-overview, .tracking-details-grid { min-width: 0; }
+.responsive-table-wrap { max-width: 100%; }
+.button, .field-input, input, select, textarea { max-width: 100%; }
+
+@media (max-width: 820px) {
+  .hero-section { padding-block: 38px 28px; }
+  .hero-content { width: 100%; max-width: 680px; grid-template-columns: 1fr; }
+  .hero-copy { max-width: 620px; }
+  .hero-visual { min-height: 360px; width: 100%; max-width: 620px; margin-inline: auto; }
+  .hero-image-wrap { width: 82%; max-width: 420px; right: 9%; }
+  .floating-live-card { left: 3%; }
+  .floating-shield { right: 3%; }
+  .trust-section-inner { grid-template-columns: 1fr; gap: 28px; }
+  .dashboard-columns, .detail-page-grid, .wallet-page-grid,
+  .analytics-grid, .tracking-details-grid { grid-template-columns: 1fr; }
+  .catalog-layout { grid-template-columns: 200px minmax(0, 1fr); }
+  .admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger-filters .table-search, .ledger-filters .field-input:last-child { grid-column: 1 / -1; }
+  .auth-page { grid-template-columns: minmax(260px, .7fr) minmax(390px, 1.3fr); }
+}
+
+@media (max-width: 620px) {
+  .topbar { min-width: 0; }
+  .topbar-actions { min-width: 0; }
+  .brand-lockup small { display: none; }
+  .nav-cta { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+  .hero-section { min-height: 0; }
+  .hero-content { display: flex; }
+  .hero-copy h1 { max-width: 100%; }
+  .hero-description { max-width: 100%; }
+  .quick-finder { width: 100%; }
+  .quick-finder select { min-width: 68px; }
+  .hero-visual { min-height: 300px; }
+  .hero-image-wrap { width: 86%; height: 270px; right: 7%; }
+  .hero-person-card { width: 250px; }
+  .floating-live-card { width: min(290px, 94%); }
+  .category-grid, .how-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trust-points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bottom-cta { width: auto; max-width: none; }
+  .page-container { width: calc(100% - 30px); }
+  .catalog-layout { grid-template-columns: 1fr; }
+  .filter-panel { width: 100%; position: static; }
+  .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .provider-grid, .mini-service-grid, .onboarding-form > .form-grid,
+  .availability-grid, .admin-shortcuts { grid-template-columns: 1fr; }
+  .form-grid, .onboarding-form .form-grid > .form-grid,
+  .slot-grid, .upload-previews { grid-template-columns: 1fr 1fr; }
+  .wallet-page-grid { grid-template-columns: 1fr; }
+  .detail-page-grid { grid-template-columns: 1fr; }
+  .track-search-card { width: 100%; }
+  .tracking-overview { width: 100%; }
+  .public-stepper { width: 100%; overflow-x: auto; justify-content: flex-start; gap: 4px; padding-bottom: 4px; }
+  .stepper-item { flex: 1 0 56px; }
+  .track-info-row { flex-wrap: wrap; }
+  .auth-page { min-width: 0; grid-template-columns: 1fr; }
+  .auth-panel { width: 100%; }
+  .role-selector { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .demo-buttons { flex-wrap: wrap; }
+  .demo-buttons button { min-width: 85px; }
+  .metrics-grid, .admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-card { min-width: 0; }
+  .dashboard-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wallet-highlight, .dashboard-aside .quick-links-card { grid-column: 1 / -1; }
+  .booking-row, .ledger-row { width: 100%; }
+  .booking-row-main, .ledger-main { min-width: 0; }
+  .area-bar-row { grid-template-columns: 88px minmax(36px, 1fr) 32px 30px 12px; }
+  .admin-provider-actions { flex-wrap: wrap; }
+  .expanded-booking { grid-template-columns: 1fr; min-width: 0; }
+  .assistant-widget { max-width: calc(100vw - 26px); }
+  .assistant-panel { width: calc(100vw - 26px); max-width: 380px; }
+  .modal-card { width: 100%; }
+  .modal-actions { flex-wrap: wrap; }
+  .modal-actions > * { flex: 1 1 120px; }
+  .notification-popover { max-width: calc(100vw - 20px); }
+  .page-intro { flex-wrap: wrap; }
+  .page-intro > * { max-width: 100%; }
+  .tabs-row { width: 100%; }
+  .footer-inner { min-width: 0; }
+}
+
+@media (max-width: 380px) {
+  .topbar { padding-inline: 10px; }
+  .topbar-actions { gap: 4px; }
+  .language-toggle { width: 32px; overflow: hidden; }
+  .nav-cta { max-width: 88px; }
+  .brand-lockup { gap: 7px; }
+  .brand-lockup b { font-size: 14px; }
+  .hero-copy h1 { font-size: 34px; }
+  .hero-visual { min-height: 280px; }
+  .hero-image-wrap { width: 92%; right: 4%; }
+  .hero-person-card { width: 230px; }
+  .hero-orbit-chip { display: none; }
+  .floating-shield { display: none; }
+  .floating-live-card { width: calc(100% - 8px); }
+  .category-grid, .how-grid, .trust-points, .service-grid,
+  .metrics-grid, .admin-metrics, .dashboard-aside { grid-template-columns: 1fr; }
+  .wallet-highlight, .dashboard-aside .quick-links-card { grid-column: 1; }
+  .form-grid, .onboarding-form .form-grid > .form-grid,
+  .slot-grid, .upload-previews { grid-template-columns: 1fr; }
+  .quick-finder { gap: 5px; }
+  .quick-finder select { max-width: 68px; }
+  .area-bar-row { grid-template-columns: 76px minmax(30px, 1fr) 30px; }
+  .area-bar-row small, .area-bar-rank { display: none; }
+  .portal-topline { align-items: flex-start; }
+  .portal-date { max-width: 150px; text-align: right; }
+  .button-pair { width: 100%; }
+  .button-pair > * { flex: 1 1 auto; }
+}
