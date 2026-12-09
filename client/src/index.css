@@ -1553,3 +1553,200 @@ img, video, canvas, svg { max-width: 100%; }
   .button-pair { width: 100%; }
   .button-pair > * { flex: 1 1 auto; }
 }
+
+/* Logged-in portal: keep every role in one usable mobile column */
+@media (max-width: 820px) {
+  .portal-frame,
+  .portal-customer,
+  .portal-provider,
+  .portal-admin {
+    width: 100%;
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .portal-main {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .portal-customer .dashboard-columns,
+  .portal-provider .dashboard-columns,
+  .portal-admin .dashboard-columns,
+  .portal-frame .detail-page-grid,
+  .portal-frame .wallet-page-grid,
+  .portal-frame .analytics-grid,
+  .portal-frame .tracking-details-grid,
+  .portal-frame .availability-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .portal-frame .dashboard-primary,
+  .portal-frame .dashboard-aside,
+  .portal-frame .detail-main-column,
+  .portal-frame .detail-aside-column,
+  .portal-frame .wallet-page-grid,
+  .portal-frame .analytics-grid {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .portal-frame .dashboard-aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-frame .metrics-grid,
+  .portal-frame .admin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .portal-frame .metric-card {
+    min-width: 0;
+  }
+  .portal-frame .page-intro {
+    width: 100%;
+  }
+  .portal-frame .page-intro > .button-pair,
+  .portal-frame .page-intro > .button,
+  .portal-frame .page-intro > span {
+    width: 100%;
+  }
+  .portal-frame .button-pair {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .portal-frame .button-pair > * {
+    max-width: 100%;
+  }
+  .portal-frame .provider-jobs-list,
+  .portal-frame .mini-service-grid,
+  .portal-frame .admin-shortcuts,
+  .portal-frame .onboarding-form > .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-frame .provider-job-row,
+  .portal-frame .booking-row,
+  .portal-frame .ledger-row {
+    width: 100%;
+    min-width: 0;
+  }
+  .portal-frame .provider-job-row {
+    flex-wrap: wrap;
+  }
+  .portal-frame .provider-job-row .booking-row-main {
+    min-width: 0;
+  }
+  .portal-frame .provider-job-row .button {
+    margin-inline-start: auto;
+  }
+  .portal-frame .responsive-table-wrap {
+    width: 100%;
+  }
+}
+
+@media (max-width: 620px) {
+  .portal-main {
+    padding: 14px 12px 48px;
+  }
+  .portal-topline {
+    margin: 0 0 18px 43px;
+  }
+  html[dir="rtl"] .portal-topline {
+    margin: 0 43px 18px 0;
+  }
+  .portal-frame .portal-topline {
+    min-width: 0;
+  }
+  .portal-frame .page-intro {
+    margin-bottom: 16px;
+  }
+  .portal-frame .page-intro h1 {
+    font-size: 25px;
+  }
+  .portal-frame .page-intro p {
+    font-size: 9px;
+  }
+  .portal-frame .page-intro > .button-pair {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .portal-frame .metrics-grid,
+  .portal-frame .admin-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-frame .metric-card {
+    min-height: 88px;
+    border-inline-end: 0;
+    border-bottom: 1px solid #d1d9d6;
+  }
+  .portal-frame .metric-card:last-child {
+    border-bottom: 0;
+  }
+  .portal-frame .dashboard-aside,
+  .portal-frame .wallet-page-grid,
+  .portal-frame .detail-page-grid,
+  .portal-frame .detail-main-column,
+  .portal-frame .detail-aside-column,
+  .portal-frame .analytics-grid,
+  .portal-frame .availability-grid,
+  .portal-frame .onboarding-form > .form-grid,
+  .portal-frame .upload-previews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-frame .dashboard-primary > .surface-card,
+  .portal-frame .dashboard-aside > .surface-card,
+  .portal-frame .detail-main-column > .surface-card,
+  .portal-frame .detail-aside-column > .surface-card,
+  .portal-frame .wallet-page-grid > .surface-card,
+  .portal-frame .analytics-grid > .surface-card,
+  .portal-frame .availability-grid > .surface-card {
+    width: 100%;
+    max-width: 100%;
+  }
+  .portal-frame .provider-status-card,
+  .portal-frame .quick-links-card,
+  .portal-frame .wallet-highlight {
+    grid-column: 1;
+  }
+  .portal-frame .provider-status-main {
+    min-width: 0;
+  }
+  .portal-frame .provider-status-main > div {
+    min-width: 0;
+  }
+  .portal-frame .provider-status-main b,
+  .portal-frame .provider-status-main small,
+  .portal-frame .job-card-head b,
+  .portal-frame .job-card-head small,
+  .portal-frame .booking-row-main b,
+  .portal-frame .booking-row-main small,
+  .portal-frame .ledger-main b,
+  .portal-frame .ledger-main small {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .portal-frame .job-card-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-frame .provider-job-row .status-badge {
+    max-width: 100%;
+  }
+  .portal-frame .tabs-row {
+    width: 100%;
+  }
+  .portal-frame .admin-provider-actions,
+  .portal-frame .onboarding-submit,
+  .portal-frame .modal-actions {
+    align-items: stretch;
+  }
+  .portal-frame .admin-provider-actions > div,
+  .portal-frame .onboarding-submit > .button,
+  .portal-frame .modal-actions > * {
+    width: 100%;
+  }
+  .portal-frame .form-grid,
+  .portal-frame .onboarding-form .form-grid > .form-grid,
+  .portal-frame .slot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-frame .assistant-widget {
+    right: 10px;
+  }
+}
