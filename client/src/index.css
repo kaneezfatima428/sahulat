@@ -19,8 +19,8 @@
   }
 
   * { box-sizing: border-box; }
-  html { min-width: 360px; scroll-behavior: smooth; scroll-padding-top: 85px; }
-  body { min-width: 360px; margin: 0; color: #e7f0f0; background: var(--bg); font-size: 14px; line-height: 1.55; }
+  html { width: 100%; overflow-x: hidden; scroll-behavior: smooth; scroll-padding-top: 85px; }
+  body { width: 100%; max-width: 100%; margin: 0; overflow-x: clip; color: #e7f0f0; background: var(--bg); font-size: 14px; line-height: 1.55; }
   body, button, input, select, textarea { font-family: inherit; }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button { color: inherit; cursor: pointer; }
@@ -845,7 +845,7 @@ textarea.field-input { height: auto; min-height: 80px; padding-block: 10px; resi
 }
 
 @media (max-width: 620px) {
-  html, body { min-width: 320px; }
+  html, body { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
   .topbar { padding-inline: 14px; }
   .brand-lockup b { font-size: 15px; }
   .brand-mark { width: 32px; height: 32px; }
@@ -1440,7 +1440,7 @@ body { color: #183437; background: #f4f8f7; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(14, 116, 144, .45); }
 
 /* Responsive layout guardrails */
-html, body { min-width: 320px; }
+html, body { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
 img, video, canvas, svg { max-width: 100%; }
 .surface-card, .glass-card, .metric-card, .dashboard-primary, .dashboard-aside,
 .detail-main-column, .detail-aside-column, .catalog-content, .page-intro,
